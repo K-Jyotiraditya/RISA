@@ -902,6 +902,27 @@ function parseDue(t: string, op: string): string {
 }
 
 // ---- entry -----------------------------------------------------------------------------
+/** Which entities each answer type can be scoped to (used to re-route follow-ups). */
+const SCOPES: Record<Intent, (keyof Entities)[]> = {
+  overview: [],
+  funnel: ['campaign', 'strategy', 'owner', 'industry'],
+  campaigns: ['campaign', 'strategy'],
+  strategies: ['strategy'],
+  opportunities: ['campaign', 'strategy', 'owner', 'industry', 'brand', 'stage', 'opportunity'],
+  brands: ['campaign', 'industry', 'owner', 'brand'],
+  interactions: ['campaign', 'brand'],
+  collections: ['campaign', 'owner', 'brand', 'tranche', 'opportunity'],
+  diagnose: ['campaign', 'strategy', 'brand', 'opportunity'],
+  recommend: [],
+  scenario: ['strategy'],
+  baseline: [],
+  tasks: ['owner', 'opportunity', 'campaign', 'task'],
+  history: ['brand', 'opportunity'],
+  owner: ['owner'],
+  dictionary: [],
+  action: ['campaign', 'strategy', 'owner', 'brand', 'opportunity', 'task', 'tranche', 'stage'],
+};
+
 const FOLLOW_UP = /^(and|what about|how about|same for|also|now for|ok and|and for|compare (that|it)|for)\b|^(what|how) about\b/;
 
 export function answerOffline(question: string, prev: AnalystContext): AnalystReply {
@@ -943,9 +964,18 @@ export function answerOffline(question: string, prev: AnalystContext): AnalystRe
       delete merged.campaign;
       delete merged.campaigns;
     }
+    const said = e; // entities the user actually named in this message
     e = merged;
     if (/^why\??$/.test(t)) intent = 'diagnose';
     else if (!intent || FOLLOW_UP.test(t)) intent = intent && !['campaigns', 'brands', 'opportunities'].includes(intent) ? intent : ctx.lastIntent;
+    // If the carried-over answer type cannot be scoped to what was just named
+    // (e.g. "what about LinkedIn?" after the overview), switch to the view that can.
+    const named = (Object.keys(said) as (keyof Entities)[]).filter((k) => said[k] && k !== 'as_of' && k !== 'campaigns');
+    if (intent && named.length && !named.some((k) => SCOPES[intent!].includes(k))) {
+      const k = named[0];
+      intent = k === 'campaign' ? 'campaigns' : k === 'strategy' ? 'strategies' : k === 'owner' ? 'owner' : k === 'industry' ? 'funnel' : k === 'stage' ? 'opportunities' : k === 'task' ? 'tasks' : k === 'tranche' ? 'collections' : 'history';
+      if (intent === 'owner' && (e.campaign || e.brand)) intent = 'opportunities';
+    }
   }
   if (!intent) {
     const text = `I'm not sure what you want me to look at. I can answer from the live data about: cash vs target, the funnel, campaigns and strategies, deals, brands, outreach, collections, diagnosis, recommendations, what-if scenarios, tasks, and changes vs the baseline. For example: "Which campaign should we stop?", "Why are we behind target?", "Show overdue invoices", "Funnel for creator referrals as of 1 March".`;

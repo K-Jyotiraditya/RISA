@@ -73,6 +73,15 @@ describe('offline analyst', () => {
     expect(c.calls[0].input.owner).toBe('T01');
   });
 
+  it('re-routes a follow-up the previous answer type cannot scope', () => {
+    const a = answerOffline('Where do we stand against the cash target?', fresh());
+    const b = answerOffline('what about LinkedIn?', a.ctx);
+    expect(b.calls.some((c) => c.name === 'get_campaigns')).toBe(true);
+    expect(b.text).toMatch(/Brand Leader LinkedIn/);
+    const c = answerOffline('and Riya?', answerOffline('Where do we stand?', fresh()).ctx);
+    expect(c.text).toMatch(/Riya Kapoor/);
+  });
+
   it('answers change when the data changes', () => {
     const before = answerOffline('Where do we stand against the cash target?', fresh()).text;
     const s = store.snapshot();
