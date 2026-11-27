@@ -20,17 +20,22 @@ Requirements: Node 20+ (tested on Node 24), npm. Python 3 with pandas is needed 
 ```bash
 npm install
 npm run dev            # http://localhost:5173 (app + /api/copilot on one server)
-npm test               # 21 engine + analyst tests
+npm test               # 30 tests: engine, tools, analyst, LLM router + tool loop
 npm run build          # production bundle in dist/
 ```
 
-**Optional: Claude-powered analyst mode.** Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. Without a key, the analyst runs in **offline mode**, a deterministic analyst over the same tools (section 7). For a one-off test, paste a key into the analyst's ⚙ panel instead; it is kept in `sessionStorage`, sent only to this app's own `/api/copilot` proxy, and never stored server-side.
+**LLM keys (free).** The analyst is an LLM that calls tools over the live data, routed across free models. Put at least one free key in `.env` (copy `.env.example`; `.env` is git-ignored):
+- `OPENROUTER_API_KEY`: one key, many free models (https://openrouter.ai/keys)
+- `GEMINI_API_KEY`: Google AI Studio free tier (https://aistudio.google.com/apikey)
+- `GROQ_API_KEY`: Groq free tier (https://console.groq.com/keys)
+
+Keys are read only by the server (the Vite dev server locally, the `/api/copilot` function on Vercel). They never reach the browser: a production build made with keys set contains none of them. The dev server reloads them whenever `.env` changes. With no key at all, the panel says so and falls back to a rule-based analyst (section 8).
 
 **Re-extract the dataset** (only if the workbook changes): `npm run extract` reads `Sponsor Dataset.xlsx` and writes `src/data/source.json`. Rows are copied raw, including the import-retry duplicates; the engine does the cleaning.
 
 **Regenerate the slide PDF:** with `npm run dev` running, run `npm run slides:pdf`. This uses headless Edge or Chrome and writes `deliverables/Strategy-3-slides.pdf`. You can also open Strategy and click **Print / save as PDF**.
 
-**Deploy (Vercel):** import the repo; `vercel.json` sets the Vite build (`npm run build` → `dist/`) and the serverless function `api/copilot.ts` (60 s max duration). Set `ANTHROPIC_API_KEY` in the project's environment variables to enable Claude mode. With no key the deployed app still works fully in offline-analyst mode. Routing is hash-based, so no rewrites are needed.
+**Deploy (Vercel):** import the repo; `vercel.json` sets the Vite build (`npm run build` → `dist/`) and the serverless function `api/copilot.ts` (60 s max duration). `.env` is not deployed: add the same keys under Vercel → Project → Settings → Environment Variables. Vercel keeps them server-side, and they are visible only to the `/api/copilot` function, never to the website. Redeploy after adding them. URLs are hash-based, so no rewrites are needed.
 
 ---
 
@@ -241,12 +246,17 @@ The **decision queue** turns every crossing into a card with evidence, a recomme
 
 Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" → SC03, "Riya" → T01) and reports ambiguity or unknown entities instead of guessing. Every result carries provenance labels: dataset / simulated / assumption.
 
-**Two modes, same tools:**
-1. **Claude mode** (when a key is configured). Model `claude-opus-5-5` with adaptive thinking at medium effort, server-side refusal fallback, and prompt caching of the system prompt and tools. The tool loop runs in the browser because the tools need live state. The thin server proxy (`server/copilot.ts`, served by Vite in dev and `api/copilot.ts` on Vercel) makes one Messages API call per iteration, so the key never reaches the client. Conversation history is append-only and returned content (including thinking blocks) is replayed unchanged.
-2. **Offline analyst** (default with no key, and the automatic fallback if Claude errors). A deterministic intent router (`src/copilot/localAnalyst.ts`) that:
-   - extracts entities and dates ("as of 1 March", "T-14", "last week");
-   - calls the same tools and composes the answer only from their results;
-   - keeps context for follow-ups ("what about LinkedIn?", "and as of 1 March?", "why?", "yes", "create tasks for these").
+**LLM in the loop, routed across free models.**
+- **The loop.** The model receives the question plus an `[App context]` line with live headline KPIs and the operating date, so simple questions need no tool call. It decides which tools to call, possibly several at once. The browser runs them against the live state and returns compact results (empty fields dropped, long lists cut to stay inside free-tier token limits). This repeats for up to 6 steps; the last step asks for a final answer without tools.
+- **Why the loop runs in the browser.** The tools need the live state, which is stored in the browser. Each step is one call to `/api/copilot` (`server/copilot.ts`, served by Vite in dev and `api/copilot.ts` on Vercel).
+- **Free LLM routing** (`server/llm.ts`). Every provider uses the OpenAI-compatible chat-completions format, so one request shape covers all of them. The server builds an ordered route from whichever keys exist:
+  - Groq: `openai/gpt-oss-120b`, `llama-3.3-70b-versatile`
+  - Gemini: `gemini-flash-latest`, `gemini-flash-lite-latest`
+  - OpenRouter free models with tool calling: `google/gemma-4-31b-it:free`, `baidu/ernie-5.5-flash-preview:free`, `nvidia/nemotron-3-ultra-550b-a55b:free`, `nvidia/nemotron-3.5-super-vl:free`, and `openrouter/free` (OpenRouter's own router across free models)
+
+  A model that is rate-limited (429), down, slow (28 s timeout) or returns an empty reply is skipped, and the next one is tried. A model that hit a rate limit is skipped for 60 s. Every answer shows which model produced it, and the ⚙ panel shows the route. Order and model lists can be changed with env vars (`LLM_PROVIDER_ORDER`, `*_MODELS`) without touching code.
+- **History stays small.** Earlier turns keep only the question and the final answer, which preserves follow-up context ("what about LinkedIn?") without resending old tool output.
+- **Rule-based fallback** (`src/copilot/localAnalyst.ts`). Used only when no key is configured or every model in the route failed; the panel labels it as such and lists the failed attempts. It maps keywords to intents, calls the same tools and fills answer templates.
 
 **Grounding rules:**
 - Every figure comes from a tool result.
@@ -255,9 +265,9 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 - The premise of a question is checked first ("Why was Aster Works lost?" → "it was not lost; it is confirmed").
 - Out-of-scope questions get an explicit answer naming what is missing and what the data can say instead. Examples: call transcripts, contact emails, competitor pricing, attendance, actual bank receipts, loss reasons.
 
-**Execution with confirmation.** `propose_action` validates the change with a dry run against live state and shows a preview card with the target, the exact change and the rationale. **Nothing changes until the user clicks Confirm.** Then the change commits through the same mutation path, is logged as `copilot`, and the card shows the KPI deltas. In Claude mode, the confirmation or cancellation is passed back to the model on the next turn.
+**Execution with confirmation.** `propose_action` validates the change with a dry run against live state and shows a preview card with the target, the exact change and the rationale. **Nothing changes until the user clicks Confirm.** Then the change commits through the same mutation path, is logged as `copilot`, and the card shows the KPI deltas. The confirmation or cancellation is passed back to the model in the next context line.
 
-**A complete workflow to try (offline mode, default date):**
+**A complete workflow to try (default date):**
 1. "Where do we stand against the cash target?" → ₹12.2L of ₹33L (37%), with projection and provenance.
 2. "Why are we behind plan?" → driver table; close rate −₹6.9L is the biggest driver; cold channels 0/21 signed.
 3. "what about LinkedIn?" → follow-up resolves to SC03: 8 proposals, 0 signed → Stop.
@@ -271,21 +281,24 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 
 ## 9. Testing
 
-- `npm test` runs **21 automated tests** (Vitest):
+- `npm test` runs **30 automated tests** (Vitest):
   - engine numbers cross-checked against pandas: dedupe counts, qualification and stage distributions, target versioning, no as-of leakage;
   - mutations recompute analytics: confirm a deal → +1 signed, + its value; record a payment → cash +98% of the invoice;
   - tool grounding, fuzzy entity resolution and ambiguity errors;
   - `propose_action` does not mutate until confirmed;
-  - offline-analyst follow-ups, changed-data answers, abstention, premise checking and date parsing.
-- Manual browser tests: every workspace, the decision-queue Apply flow (SC01 stop + ₹4K moved to SC02, logged), copilot confirm flow (task created, persisted, audited), slide layout (all three slides fit the 16:9 frame), and the `/api/copilot` proxy (no key → 503 `not_configured`; invalid key → Anthropic 401 surfaced as a clean error).
-- **Not tested end to end:** a live Claude conversation, because no API key was available while building. The request shape type-checks against the official SDK and reaches Anthropic's auth layer. The offline analyst covers the same tools and is the guaranteed path.
+  - **LLM loop end to end against a scripted fake provider**: the browser loop calls `/api/copilot`, which routes to the provider; the router skips a 429 model; the tool is executed and its result reaches the model; the model's final answer comes back; a proposed task waits for Confirm; malformed tool arguments go back to the model as an error; all-models-failed returns the attempt log; no key returns `not_configured`; the status endpoint never exposes keys;
+  - rule-based fallback: follow-ups, changed-data answers, abstention, premise checking, date parsing.
+- **Key isolation:** a production build made with dummy keys in the environment was searched, and no key string appears anywhere in `dist/`.
+- Manual browser tests: every workspace, the decision-queue Apply flow (SC01 stop + ₹4K moved to SC02, logged), analyst confirm flow (task created, persisted, audited), slide layout (all three slides fit the 16:9 frame), and the no-key state of the panel.
+- **Not yet tested against real free models**, because no provider key was available while building. The request format is the standard OpenAI-compatible one these providers document, but how well each free model handles the 17 tools has to be checked live.
 
 ---
 
 ## 10. Tools, libraries and provenance
 
 - **Built with:** Claude Code (Claude Opus 5.5) as the coding agent, directed and reviewed by me.
-- **Runtime:** React 19, TypeScript 5.9, Vite 8, Vitest; `@anthropic-ai/sdk` (server only). TypeScript is pinned to 5.9 because Vercel's function builder needs the TypeScript compiler API, which TypeScript 7 does not expose.
+- **Runtime:** React 19, TypeScript 5.9, Vite 8, Vitest. No LLM SDK: the router calls the providers' OpenAI-compatible HTTP endpoints with `fetch`. TypeScript is pinned to 5.9 because Vercel's function builder needs the TypeScript compiler API, which TypeScript 7 does not expose.
+- **LLMs (free tiers):** OpenRouter free models, Google Gemini (AI Studio), Groq, whichever keys are configured.
 - **Fonts:** Inter and JetBrains Mono (Google Fonts).
 - **Built from scratch:** all charts (hand-built SVG/HTML: funnel, cash timeline, waterfall, segmented bar, bar list), the analytics engine, state store, mutation layer, copilot tools, offline analyst, slides and print CSS. No UI or chart libraries and no templates.
 - **Data extraction:** `scripts/extract_dataset.py` (pandas, openpyxl).
@@ -301,7 +314,8 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 - **Persistence is per browser** (localStorage, plus JSON export/import). A shared multi-user deployment would need a backend such as Supabase or Postgres. The mutation layer is the single seam where that would plug in.
 - **Spend is pro-rata.** Spend accrues linearly over each campaign's planned window, not from invoices.
 - **The model is simple and deterministic.** It has no confidence intervals, and stage probabilities and timings are fixed assumptions, editable in code or via saved strategy parameters.
-- **The offline analyst is rule-based.** It covers the common question families and many phrasings, but unusual wording may get a "not sure what to look at" reply. Claude mode handles open-ended language.
-- **No live Claude test.** The live Claude path was not exercised end to end (see Testing).
+- **Free tiers have small quotas.** OpenRouter's free models allow about 50 requests a day per account (about 1,000 once $10 of credit has ever been bought), and a question takes 1–3 requests. Gemini and Groq limits are per project and shown in their consoles. Configuring two or three providers multiplies the daily capacity; when every model is exhausted, the panel falls back to the rule-based analyst and says so.
+- **Free-model quality varies.** Smaller free models can pick the wrong tool or summarise loosely. The route puts stronger tool-calling models first, and every number they quote still comes from tool results shown under "Evidence".
+- **No live test against real free models yet** (see Testing).
 - **Not loaded here:** the attendee dataset. Activation links are shown only as associations.
 - **The planning frame mixes two uses.** The dataset is both the evidence for the next plan and the replayable live data (see 3.4). Targets therefore describe what the plan aims for, and the dashboard shows how far the 2025 machine falls short of them.

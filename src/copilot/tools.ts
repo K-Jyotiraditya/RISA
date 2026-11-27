@@ -607,7 +607,7 @@ const tools: Record<string, Exec> = {
       const id = need(resolveStrategy(st, c.strategy)) as StrategyId;
       const p = sc[id] as unknown as Record<string, number | boolean>;
       if (!(c.field in p)) throw new ToolError(`Unknown field ${c.field}`);
-      p[c.field] = c.value;
+      p[c.field] = c.field === 'enabled' ? Boolean(c.value) : Number(c.value);
       applied.push(`${id}.${c.field} = ${c.value}`);
     }
     for (const mv of (i.budget_moves as { from_strategy: string; to_strategy: string; amount: number }[]) ?? []) {

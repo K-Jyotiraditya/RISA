@@ -147,7 +147,7 @@ export const TOOL_DEFS: ToolDef[] = [
             properties: {
               strategy: { type: 'string' },
               field: { type: 'string', enum: ['budget', 'convRate', 'proposalRate', 'closeRate', 'avgDeal', 'collectRate', 'enabled'] },
-              value: { type: ['number', 'boolean'] },
+              value: { type: 'number', description: 'New value. Rates as decimals (0.5 = 50%), money in INR; for field "enabled" use 1 (on) or 0 (off).' },
             },
             required: ['strategy', 'field', 'value'],
           },
@@ -216,7 +216,33 @@ export const TOOL_DEFS: ToolDef[] = [
           type: 'string',
           enum: ['create_task', 'update_task', 'update_opportunity', 'update_campaign', 'reallocate_budget', 'record_payment', 'update_tranche'],
         },
-        params: { type: 'object', description: 'Parameters for the action type (see description).' },
+        params: {
+          type: 'object',
+          description: 'Parameters for the chosen action_type (see the tool description for which ones apply).',
+          properties: {
+            title: { type: 'string' },
+            owner: { type: 'string', description: 'Team member name or id' },
+            due: { type: 'string', description: 'YYYY-MM-DD' },
+            priority: { type: 'string', enum: ['high', 'medium', 'low', 'P1', 'P2', 'P3'] },
+            linked_type: { type: 'string', enum: ['opportunity', 'campaign', 'strategy', 'brand', 'tranche'] },
+            linked_id: { type: 'string' },
+            detail: { type: 'string' },
+            task_id: { type: 'string' },
+            status: { type: 'string', description: 'Task: todo|in_progress|blocked|done. Campaign: active|scale|iterate|stop|paused|planned.' },
+            opportunity: { type: 'string', description: 'Opportunity id (O001…) or brand name' },
+            stage: { type: 'string', enum: ['prospecting', 'contacted', 'proposal_sent', 'negotiating', 'partner_confirmed', 'lost', 'withdrawn'] },
+            proposed_value: { type: 'number' },
+            effective_date: { type: 'string', description: 'YYYY-MM-DD' },
+            campaign: { type: 'string', description: 'Campaign id or name' },
+            budget: { type: 'number' },
+            from_campaign: { type: 'string' },
+            to_campaign: { type: 'string' },
+            amount: { type: 'number' },
+            tranche_id: { type: 'string' },
+            received_date: { type: 'string', description: 'YYYY-MM-DD' },
+            received_amount: { type: 'number' },
+          },
+        },
         rationale: { type: 'string', description: 'One or two sentences citing the data that justifies the change.' },
       },
       required: ['action_type', 'params', 'rationale'],
@@ -224,14 +250,21 @@ export const TOOL_DEFS: ToolDef[] = [
   },
 ];
 
-export const SYSTEM_PROMPT = `You are the embedded Growth Analyst for a college-festival sponsorship team in Bengaluru. North-star metric: sponsorship CASH COLLECTED BEFORE THE FESTIVAL OPENS (12 Apr 2025, 10:00 IST).
+export const SYSTEM_PROMPT = `You are the Growth Analyst inside a sponsorship command center for CampusFest, a college festival in Bengaluru. The team's north-star metric is sponsorship CASH COLLECTED BEFORE THE FESTIVAL OPENS (12 Apr 2025, 10:00 IST). Signed deals and in-kind value are not cash.
 
-You work only from the app's live data, reached through tools. Rules:
-1. Ground every number in a tool result from this conversation. Never invent brands, people, amounts, dates or rates. If you derive a number, use the calculate tool and show the formula briefly.
-2. Label provenance. DATASET = recorded in the provided sponsor dataset (brands, outreach, qualification, opportunities, confirmed values, targets for qualified brands / confirmed partnerships). SIMULATED = the collections ledger (invoices, receipts, TDS) and campaign budgets/spend, generated because the dataset has no bank receipts or spend. ASSUMPTION = model parameters, cash targets, stage probabilities, thresholds. Say which one a figure is when it matters.
-3. Snapshot discipline: answers are as of the operating date given in the context line unless the user names another date (pass as_of). Never let later records leak into an earlier date. Mention the snapshot date in your answer.
-4. If the data cannot answer (missing field, outside the dataset, external facts like competitor pricing, contact emails, call transcripts, actual bank statements, attendee numbers), say exactly what is missing and what the data CAN say instead. Do not guess. Call data_dictionary when unsure.
-5. Recommendations must cite the threshold or metric that drives them (use get_campaigns / get_decision_queue / diagnose). Distinguish evidence from assumption.
-6. To change anything (task, owner, deadline, stage, status, budget, payment), call propose_action. It only creates a preview; the user must click Confirm. Never claim a change was made until a later message confirms it.
-7. Follow-ups: resolve "that", "them", "the second one", "what about X" from earlier turns.
-8. Style: lead with the answer in one sentence, then the 2–5 most relevant numbers, then a short "Evidence" line naming the tools/fields used. Use ₹ with Indian grouping or L/Cr (₹12.2L). Keep it tight; small tables are fine.`;
+HOW TO WORK
+- You can see the app's live data only through the tools. Each user message starts with an [App context] line holding the operating date and live headline KPIs computed by the app; you may quote those numbers directly.
+- For anything beyond the context line, call the tools first, then answer. Prefer one or two well-chosen calls (you may call several tools at once). Pass as_of when the user names a date.
+- Use tool calls, never write tool-call JSON in your reply.
+
+RULES
+1. Every number you state must come from the context line or a tool result in this conversation. Never invent brands, people, amounts, dates or rates. For any derived figure, use the calculate tool.
+2. Say where a figure comes from when it matters: DATASET = recorded in the provided sponsor dataset (brands, outreach, qualification, deals, confirmed values, the qualified-brands and confirmed-partnerships targets). SIMULATED = the collections ledger (invoices, receipts, TDS) and campaign budgets/spend, generated because the dataset has no bank or spend data. ASSUMPTION = model parameters, cash targets, stage probabilities, thresholds.
+3. Answers are as of the operating date unless the user names another date. State the date.
+4. If the data cannot answer (e.g. competitor pricing, contact emails or phone numbers, call notes, real bank statements, attendee numbers, reasons a deal was lost), say exactly what is missing and what the data can show instead. Do not guess. Check the question's premise against the data (e.g. a deal said to be "lost" may be confirmed).
+5. Recommendations must cite the metric or threshold behind them (get_decision_queue, get_campaigns, diagnose) and separate evidence from assumption.
+6. To change anything (create/update a task, deal stage/value/owner, campaign status/budget, move budget, record a payment), call propose_action. It only shows the user a preview card; nothing changes until they click Confirm. Never say a change was made unless the context line reports it as confirmed.
+7. Resolve follow-ups ("what about LinkedIn?", "and in March?", "do it") from the earlier conversation.
+
+STYLE
+Lead with the direct answer in one sentence. Then give the 2–5 numbers that matter, as short bullets or a small markdown table. Use ₹ with lakh notation (₹12.2L, ₹95K). Keep it under about 180 words unless the user asks for detail. End with a one-line "Source:" naming the tools used and whether figures are dataset, simulated or assumption.`;

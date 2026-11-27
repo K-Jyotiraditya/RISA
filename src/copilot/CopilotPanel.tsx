@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import type Anthropic from '@anthropic-ai/sdk';
-import { useAppState } from '../store/store';
+import { store, useAppState } from '../store/store';
 import { answerOffline, type AnalystContext, type ToolCall } from './localAnalyst';
-import { askClaude, getSessionKey, llmStatus, setSessionKey } from './llmClient';
+import { askLLM, llmStatus, LlmError, type Attempt, type ChatMsg as LlmMsg, type LlmStatus } from './llmClient';
 import { confirmPending, pendingActions, type PendingAction } from './tools';
 import { fmtDate } from '../engine/time';
+import { kpis } from '../engine/metrics';
+import { inrC, pct } from '../engine/format';
 
 interface ChatMsg {
   id: number;
@@ -12,8 +13,29 @@ interface ChatMsg {
   text: string;
   calls?: ToolCall[];
   pendingIds?: string[];
-  mode?: 'claude' | 'offline';
+  mode?: 'llm' | 'fallback';
+  via?: string;
   note?: string;
+  attempts?: Attempt[];
+}
+
+/** Live headline KPIs sent with every question so simple ones need no tool call. */
+function liveContext(view: string, outcomes: string[]): string {
+  const s = store.snapshot();
+  const k = kpis(s);
+  const parts = [
+    `operating date ${s.asOf} (end of day IST)`,
+    s.isPostFest ? 'the fest has opened' : `${k.daysToFest.toFixed(1)} days until the fest opens (2025-04-12 10:00 IST)`,
+    `cash collected pre-fest ${inrC(k.cashPreFest)} (simulated) vs base target ${inrC(k.targetBase)} / stretch ${inrC(k.targetStretch)} (assumption), ${pct(k.progressBase)} of base`,
+    `projected pre-fest cash ${inrC(k.projected.total)}`,
+    `contracted cash ${inrC(k.contractedCash)} across ${k.signedCashCount} deals + ${inrC(k.contractedInKind)} in-kind (dataset)`,
+    `${k.signed} signed of ${k.prospects} prospects; overdue invoices ${inrC(k.overdueAmount)} (${k.overdueCount}, simulated)`,
+    k.datasetTarget ? `dataset targets: qualified brands ${k.qualifiedBrands}/${k.datasetTarget.qualifiedGoal}, confirmed partnerships ${k.confirmedPartnerships}/${k.datasetTarget.confirmedGoal}` : '',
+    `budget spent ${inrC(k.spendToDate)} of ${inrC(k.totalBudget)} (simulated)`,
+    `user is viewing the ${view} workspace`,
+    outcomes.length ? `since your last reply the user ${outcomes.join('; ')}` : '',
+  ];
+  return parts.filter(Boolean).join('; ');
 }
 
 const SUGGESTIONS = [
@@ -215,23 +237,17 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState('');
-  const [status, setStatus] = useState<{ configured: boolean; model?: string }>({ configured: false });
-  const [mode, setMode] = useState<'claude' | 'offline'>('offline');
+  const [status, setStatus] = useState<LlmStatus | null>(null);
   const [ctx, setCtx] = useState<AnalystContext>({ entities: {} });
-  const [history, setHistory] = useState<Anthropic.Beta.BetaMessageParam[]>([]);
+  const [history, setHistory] = useState<LlmMsg[]>([]);
   const [outcomes, setOutcomes] = useState<string[]>([]);
   const [settings, setSettings] = useState(false);
-  const [keyDraft, setKeyDraft] = useState(getSessionKey());
+  const [lastModel, setLastModel] = useState<string | null>(null);
   const body = useRef<HTMLDivElement>(null);
   const seq = useRef(1);
 
-  const refreshStatus = async () => {
-    const s = await llmStatus();
-    setStatus(s);
-    setMode(s.configured ? 'claude' : 'offline');
-  };
   useEffect(() => {
-    refreshStatus();
+    llmStatus().then(setStatus);
   }, []);
   useEffect(() => {
     body.current?.scrollTo({ top: body.current.scrollHeight, behavior: 'smooth' });
@@ -239,10 +255,11 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
 
   const push = (m: Omit<ChatMsg, 'id'>) => setMsgs((xs) => [...xs, { ...m, id: seq.current++ }]);
 
-  const runOffline = (q: string, note?: string) => {
+  // Rule-based fallback, used only when no LLM key is configured or every free model failed.
+  const runFallback = (q: string, note: string, attempts?: Attempt[]) => {
     const r = answerOffline(q, ctx);
     setCtx(r.ctx);
-    push({ role: 'assistant', text: r.text, calls: r.calls, pendingIds: r.pendingIds, mode: 'offline', note });
+    push({ role: 'assistant', text: r.text, calls: r.calls, pendingIds: r.pendingIds, mode: 'fallback', note, attempts });
   };
 
   const send = async (raw?: string) => {
@@ -250,21 +267,25 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
     if (!q || busy) return;
     setInput('');
     push({ role: 'user', text: q });
-    if (mode === 'claude' && status.configured) {
-      setBusy(true);
-      try {
-        const context = `operating date ${st.settings.asOf} (end of day IST); fest opens 2025-04-12 10:00 IST; workspace: ${view}${outcomes.length ? `; since your last reply the user ${outcomes.join('; ')}` : ''}`;
-        const turn = await askClaude(history, q, context, setProgress);
-        setHistory(turn.messages);
-        setOutcomes([]);
-        push({ role: 'assistant', text: turn.text, calls: turn.calls, pendingIds: turn.pendingIds, mode: 'claude' });
-      } catch (e) {
-        runOffline(q, `Claude unavailable (${e instanceof Error ? e.message : String(e)}); answered by the offline analyst.`);
-      } finally {
-        setBusy(false);
-        setProgress('');
-      }
-    } else runOffline(q);
+    if (!status?.configured) {
+      runFallback(q, 'No LLM key is configured on the server, so this answer comes from the rule-based fallback.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const turn = await askLLM(history, q, liveContext(view, outcomes), setProgress);
+      // keep follow-up context compact: earlier turns keep only the question and the final answer
+      setHistory((h) => [...h, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: turn.text }].slice(-12));
+      setOutcomes([]);
+      setLastModel(turn.model ?? null);
+      push({ role: 'assistant', text: turn.text, calls: turn.calls, pendingIds: turn.pendingIds, mode: 'llm', via: `${turn.provider} · ${turn.model}` });
+    } catch (e) {
+      const attempts = e instanceof LlmError ? e.attempts : [];
+      runFallback(q, `The free models could not answer (${e instanceof Error ? e.message : String(e)}). Showing the rule-based fallback instead.`, attempts);
+    } finally {
+      setBusy(false);
+      setProgress('');
+    }
   };
 
   const onActionDone = (p: PendingAction) => {
@@ -275,12 +296,15 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
     <aside className="copilot" aria-label="Growth analyst">
       <div className="cp-head">
         <span className="cp-title">Analyst</span>
-        <span className={`cp-mode ${mode === 'claude' ? 'live' : ''}`} title={mode === 'claude' ? `Claude (${status.model}) with tool calls over live data` : 'Deterministic analyst over the same tools; no LLM'}>
-          {mode === 'claude' ? `Claude · ${status.model?.replace('claude-', '')}` : 'Offline analyst'}
+        <span
+          className={`cp-mode ${status?.configured ? 'live' : ''}`}
+          title={status?.configured ? `Free LLM routing: ${status.route?.join(' → ')}` : 'No LLM key on the server: rule-based fallback'}
+        >
+          {status === null ? 'connecting…' : status.configured ? `LLM · ${lastModel ? lastModel.split('/').pop()?.replace(':free', '') : `${status.route?.length} free models`}` : 'No LLM key'}
         </span>
         <span className="tiny muted">as of {fmtDate(st.settings.asOf)}</span>
         <span className="spacer" />
-        <button className="btn ghost sm" onClick={() => setSettings((s) => !s)} aria-expanded={settings} title="Mode and API key">
+        <button className="btn ghost sm" onClick={() => setSettings((s) => !s)} aria-expanded={settings} title="Model routing">
           ⚙
         </button>
         <button className="btn ghost sm" onClick={onClose} title="Close analyst" aria-label="Close analyst">
@@ -289,28 +313,22 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
       </div>
       {settings && (
         <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)', background: 'var(--canvas)' }} className="small">
-          <div className="row" style={{ marginBottom: 8 }}>
-            <span className="muted">Mode</span>
-            <button className={`chip ${mode === 'claude' ? 'on' : ''}`} disabled={!status.configured} onClick={() => setMode('claude')}>
-              Claude
-            </button>
-            <button className={`chip ${mode === 'offline' ? 'on' : ''}`} onClick={() => setMode('offline')}>
-              Offline analyst
-            </button>
-          </div>
-          {!status.configured && <div className="muted" style={{ marginBottom: 6 }}>No server key configured. Paste an Anthropic API key for this browser tab only (kept in sessionStorage, sent to this app's own /api proxy, never stored server-side).</div>}
-          <div className="row">
-            <input className="input" type="password" placeholder="sk-ant-…" value={keyDraft} onChange={(e) => setKeyDraft(e.target.value)} style={{ flex: 1 }} aria-label="Anthropic API key for this session" />
-            <button
-              className="btn sm"
-              onClick={async () => {
-                setSessionKey(keyDraft.trim());
-                await refreshStatus();
-              }}
-            >
-              Use
-            </button>
-          </div>
+          {status?.configured ? (
+            <>
+              <div className="muted" style={{ marginBottom: 4 }}>
+                Free model route (tried in order; a rate-limited or failing model is skipped):
+              </div>
+              <ol style={{ margin: '0 0 6px', paddingLeft: 18 }} className="mono tiny">
+                {status.route?.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ol>
+            </>
+          ) : (
+            <div className="muted" style={{ marginBottom: 6 }}>
+              No LLM key is set on the server. Add OPENROUTER_API_KEY, GEMINI_API_KEY or GROQ_API_KEY to <code>.env</code> (local) or the hosting project's environment variables, then reload. Keys stay on the server and are never sent to this page.
+            </div>
+          )}
           <div className="row" style={{ marginTop: 8 }}>
             <button
               className="btn sm ghost"
@@ -330,7 +348,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
         {!msgs.length && (
           <div>
             <p className="small ink2" style={{ marginTop: 0 }}>
-              I answer from the live command-center data as of the operating date, label what is <b>dataset</b> vs <b>simulated</b> vs <b>assumption</b>, say when the data can't answer, and prepare changes for you to confirm.
+              An LLM answers your questions by calling tools over the live command-center data (as of the operating date). It labels what is <b>dataset</b> vs <b>simulated</b> vs <b>assumption</b>, says when the data can't answer, and prepares changes for you to confirm.
             </p>
             <div className="cp-suggest">
               {SUGGESTIONS.map((s) => (
@@ -354,6 +372,23 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
                 <ActionCard key={id} id={id} onDone={onActionDone} />
               ))}
               {m.calls && <Evidence calls={m.calls} />}
+              {m.via && <div className="tiny muted" style={{ marginTop: 4 }}>Answered by {m.via}</div>}
+              {m.attempts && m.attempts.length > 0 && (
+                <details className="cp-evidence">
+                  <summary>Model attempts · {m.attempts.length}</summary>
+                  <ul>
+                    {m.attempts.map((a, i) => (
+                      <li key={i}>
+                        <code>
+                          {a.provider}:{a.model}
+                        </code>{' '}
+                        → {String(a.status)}
+                        {a.detail ? ` (${a.detail})` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           ),
         )}
