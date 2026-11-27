@@ -13,11 +13,11 @@ export default function DataView() {
   const file = useRef<HTMLInputElement>(null);
   const src = st.source;
   const rows: [string, number | string, number | string, (n: number) => string][] = [
-    ['Cash collected pre-fest', kb.cashPreFest, kl.cashPreFest, inrC],
+    ['Cash collected before the festival', kb.cashPreFest, kl.cashPreFest, inrC],
     ['Contracted cash', kb.contractedCash, kl.contractedCash, inrC],
     ['Signed deals', kb.signed, kl.signed, String],
     ['Weighted pipeline', kb.weightedPipeline, kl.weightedPipeline, inrC],
-    ['Projected pre-fest cash', kb.projected.total, kl.projected.total, inrC],
+    ['Projected cash before the festival', kb.projected.total, kl.projected.total, inrC],
     ['Overdue receivables', kb.overdueAmount, kl.overdueAmount, inrC],
     ['Allocated budget', kb.allocatedBudget, kl.allocatedBudget, inrC],
     ['Qualified brands', kb.qualifiedBrands, kl.qualifiedBrands, String],
@@ -37,15 +37,15 @@ export default function DataView() {
   return (
     <>
       <div className="grid-2">
-        <Section title="Baseline vs live" note={`as of ${st.settings.asOf}`}>
+        <Section title="Original data compared with current data" note={`Figures are calculated as of ${st.settings.asOf}.`}>
           <div className="table-wrap">
             <table className="t">
               <thead>
                 <tr>
                   <th>Metric</th>
-                  <th className="n">Original baseline</th>
-                  <th className="n">Live</th>
-                  <th className="n">Δ</th>
+                  <th className="n">Original data</th>
+                  <th className="n">Current data</th>
+                  <th className="n">Difference</th>
                 </tr>
               </thead>
               <tbody>
@@ -65,7 +65,7 @@ export default function DataView() {
           </div>
           <div className="row-wrap" style={{ marginTop: 12 }}>
             <button className="btn" onClick={download}>
-              Export live state (JSON)
+              Export current data (JSON)
             </button>
             <button className="btn" onClick={() => file.current?.click()}>
               Import JSON
@@ -93,15 +93,15 @@ export default function DataView() {
                 if (window.confirm(`Reset live data to the original baseline? ${st.audit.length} logged change(s) will be discarded. Export first if you want to keep them.`)) act(() => store.reset());
               }}
             >
-              Reset to baseline
+              Reset to original data
             </button>
           </div>
           <div className="small muted" style={{ marginTop: 8 }}>
-            The baseline is rebuilt from the provided workbook on every load and never edited. Live state is saved in this browser's localStorage{store.persisted ? '' : ' — WARNING: storage is blocked, changes will be lost on reload'}. {st.audit.length} change(s) logged.
+            The original data is rebuilt from the workbook on every load, and the current data is {store.persisted ? 'saved in this browser' : 'not being saved because browser storage is blocked'} with {st.audit.length} logged change{st.audit.length === 1 ? '' : 's'}.
           </div>
         </Section>
 
-        <Section title="Data quality" note="applied before any metric">
+        <Section title="Data quality" note="These checks run before any figure is calculated.">
           <div className="panel pad small">
             <div className="stack" style={{ gap: 8 }}>
               <div>
@@ -120,7 +120,7 @@ export default function DataView() {
         </Section>
       </div>
 
-      <Section title="What each layer is">
+      <Section title="Data layers">
         <div className="table-wrap">
           <table className="t">
             <thead>
@@ -171,7 +171,7 @@ export default function DataView() {
         </div>
       </Section>
 
-      <Section title="Source notes" note="from the workbook's Read me sheet">
+      <Section title="Source notes" note="These notes come from the Read me sheet in the workbook.">
         <div className="panel pad small ink2">
           {[
             'CampusFest is a fictional two-day event (12–13 Apr 2025); records cover 15 Jan–20 Apr 2025; brands, contacts and outreach are synthetic.',

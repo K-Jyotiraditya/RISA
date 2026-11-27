@@ -5,10 +5,10 @@ import { kpiDelta } from '../copilot/tools';
 
 export function Prov({ kind }: { kind: 'dataset' | 'simulated' | 'assumption' | 'derived' }) {
   const map = {
-    dataset: ['data', '', 'Recorded in the provided sponsor dataset'],
-    simulated: ['sim', 'sim', 'Simulated: not present in the dataset (collections ledger, budgets, spend)'],
-    assumption: ['assump', 'asm', 'Planning assumption (model parameter, target or threshold)'],
-    derived: ['derived', 'asm', 'Derived from dataset values and assumptions'],
+    dataset: ['Dataset', '', 'This figure is recorded in the provided sponsor dataset.'],
+    simulated: ['Simulated', 'sim', 'This figure is simulated because the dataset has no payment, budget or spend records.'],
+    assumption: ['Assumption', 'asm', 'This figure is a planning assumption, such as a model parameter, target or threshold.'],
+    derived: ['Derived', 'asm', 'This figure is calculated from dataset values and planning assumptions.'],
   } as const;
   const [label, cls, title] = map[kind];
   return (

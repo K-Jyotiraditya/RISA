@@ -41,7 +41,7 @@ function Queue() {
     act(() => store.dispatchMany(acts, 'decision_queue'));
   };
   if (!visible.length)
-    return <div className="panel pad muted small">No campaign crosses a Scale / Iterate / Stop, collections or coverage threshold {snap.asOf === st.settings.asOf ? 'today' : `on ${snap.asOf}`}.</div>;
+    return <div className="panel pad muted small">No campaign, invoice or forecast has crossed a threshold on this date.</div>;
   return (
     <div className="panel">
       {visible.map((it) => (
@@ -59,7 +59,7 @@ function Queue() {
             </ul>
             <div className="dq-rec">{it.recommendation}</div>
             <div className="tiny muted" style={{ marginTop: 4 }}>
-              Applies: {it.actions.map((a) => describe(a, name)).join(' · ')}
+              Changes on apply: {it.actions.map((a) => describe(a, name)).join('; ')}
             </div>
           </div>
           <div className="dq-actions">
@@ -86,7 +86,7 @@ function Queue() {
                   )
                 }
               >
-                Task to review
+                Create review task
               </button>
             )}
             <button className="btn sm ghost" onClick={() => setDismissed([...dismissed, it.id])}>
@@ -144,13 +144,13 @@ function Simulator() {
               setMode(m);
               setSc(init(m));
             }}
-            title={m === 'live' ? 'Replace model rates with observed dataset rates wherever the sample is large enough' : undefined}
+            title={m === 'live' ? 'This option replaces model rates with observed dataset rates wherever there are enough records.' : undefined}
           >
-            {m === 'live' ? 'Calibrated to live data' : m === 'base' ? 'Base case' : 'Stretch case'}
+            {m === 'live' ? 'Observed rates' : m === 'base' ? 'Base case' : 'Stretch case'}
           </button>
         ))}
         <span className="spacer" />
-        <span className="small muted">Move</span>
+        <span className="small muted">Move budget from</span>
         <select className="input cell" value={move.from} onChange={(e) => setMove({ ...move, from: e.target.value as StrategyId })} aria-label="From strategy">
           {strategies.map((s) => (
             <option key={s.id} value={s.id}>
@@ -158,7 +158,7 @@ function Simulator() {
             </option>
           ))}
         </select>
-        <span className="small muted">→</span>
+        <span className="small muted">to</span>
         <select className="input cell" value={move.to} onChange={(e) => setMove({ ...move, to: e.target.value as StrategyId })} aria-label="To strategy">
           {strategies.map((s) => (
             <option key={s.id} value={s.id}>
@@ -175,7 +175,7 @@ function Simulator() {
             setSc({ ...sc, [move.from]: { ...sc[move.from], budget: sc[move.from].budget - amt }, [move.to]: { ...sc[move.to], budget: sc[move.to].budget + amt } });
           }}
         >
-          Shift budget
+          Move budget
         </button>
       </div>
       <div className="table-wrap" style={{ border: 0 }}>
@@ -192,7 +192,7 @@ function Simulator() {
               <th className="n">Collect %</th>
               <th className="n">Prospects</th>
               <th className="n">Signed</th>
-              <th className="n" title="Additive contribution to pre-fest cash: standalone cash without the desk uplift; S3 row = the uplift">Contribution</th>
+              <th className="n" title="This is the cash each strategy adds on its own, and the cash desk row shows the extra cash its faster collection adds.">Contribution</th>
               <th className="n">RACE</th>
             </tr>
           </thead>
@@ -207,7 +207,7 @@ function Simulator() {
                   </td>
                   <td>
                     <div className="row">
-                      <span className="swatch" style={{ background: s.color }} />
+                      <span className="swatch" style={{ background: `var(--strat-${s.id})` }} />
                       <span className="cell-name">
                         {s.id} {s.short}
                       </span>
@@ -218,7 +218,7 @@ function Simulator() {
                   <td className="n">{desk ? '—' : pctInput(s.id, 'proposalRate')}</td>
                   <td className="n">{desk ? '—' : pctInput(s.id, 'closeRate')}</td>
                   <td className="n">{desk ? '—' : moneyInput(s.id, 'avgDeal', 10000)}</td>
-                  <td className="n" title={desk ? 'Percentage-point uplift the desk adds to every other strategy' : undefined}>
+                  <td className="n" title={desk ? 'The cash desk adds this many percentage points to the collection rate of every other strategy.' : undefined}>
                     {desk ? <span className="row" style={{ justifyContent: 'flex-end' }}>+{pctInput(s.id, 'collectRate')}</span> : pctInput(s.id, 'collectRate')}
                   </td>
                   <td className="n">{desk ? '—' : r.prospects.toFixed(0)}</td>
@@ -234,7 +234,7 @@ function Simulator() {
       <div className="hr" />
       <div className="row-wrap" style={{ gap: 28, alignItems: 'flex-end' }}>
         <div>
-          <div className="small muted">Projected pre-fest cash</div>
+          <div className="small muted">Projected cash before the festival</div>
           <div style={{ fontSize: 26, fontWeight: 620 }}>
             {inrC(T.cash)}{' '}
             <span className={`mono small ${T.cash >= base.totals.cash ? 'good' : 'bad'}`}>
@@ -247,11 +247,11 @@ function Simulator() {
           </div>
         </div>
         <div className="stack small">
-          <span className="muted">Contracted</span>
+          <span className="muted">Contracted cash</span>
           <b className="mono">{inrC(T.contracted)}</b>
         </div>
         <div className="stack small">
-          <span className="muted">Cash per ₹ budget</span>
+          <span className="muted">Cash per rupee of budget</span>
           <b className="mono">{T.roi?.toFixed(1)}×</b>
         </div>
         <div className="stack small" style={{ minWidth: 170 }}>
@@ -279,7 +279,7 @@ function Simulator() {
         <button
           className="btn sm primary"
           disabled={!changed.length}
-          title="Write these parameters into the base case (persists, re-ranks strategies, recomputes plan variance)"
+          title="Save these values as the base case, which re-ranks the strategies and updates the plan comparison."
           onClick={() =>
             act(() =>
               store.dispatchMany(
@@ -299,12 +299,11 @@ function Simulator() {
       </div>
       {(T.budgetUtilization > 1 || T.hoursUtilization > 1) && (
         <div className="small bad" style={{ marginTop: 8 }}>
-          Over capacity: {T.budgetUtilization > 1 ? 'budget exceeds the total available. ' : ''}
-          {T.hoursUtilization > 1 ? 'team hours exceed capacity, so the plan is not executable as is.' : ''}
+          This plan is not executable because {T.budgetUtilization > 1 && T.hoursUtilization > 1 ? 'both the budget and the team hours exceed what is available' : T.budgetUtilization > 1 ? 'the budget exceeds the total available' : 'the team hours exceed the available capacity'}.
         </div>
       )}
       <div className="tiny muted" style={{ marginTop: 8 }}>
-        Prospects = budget ÷ cost per prospect, capped at each pool's size. All parameters are assumptions; "calibrated" swaps in observed dataset rates where the sample is large enough (S1, S2, S5).
+        Prospects equal the budget divided by the cost per prospect up to each pool's size, every value here is a planning assumption, and the calibrated option uses observed dataset rates wherever there are enough records.
       </div>
     </div>
   );
@@ -342,7 +341,7 @@ function TargetsAndThresholds() {
           <input className="input num" type="number" step={50000} value={t.cashStretch} onChange={(e) => setT({ ...t, cashStretch: Number(e.target.value) })} />
         </label>
         <span className="small muted" style={{ maxWidth: 380 }}>
-          Targets come from the strategy model (Slide 1). Dataset plan targets (qualified brands, confirmed partnerships) are sourced and read-only.
+          These cash targets come from the strategy model, while the dataset's targets for qualified brands and confirmed partnerships cannot be edited.
         </span>
       </div>
       <div className="grid-2-even" style={{ gap: '6px 28px' }}>
@@ -391,7 +390,7 @@ function TargetsAndThresholds() {
             )
           }
         >
-          Save and re-evaluate
+          Save changes
         </button>
       </div>
     </div>
@@ -404,23 +403,23 @@ export default function Decide() {
   const ranked = [...model.rows].sort((a, b) => a.rank - b.rank);
   return (
     <>
-      <Section title="Decision queue" note={<>threshold crossings on live data · thresholds <Prov kind="assumption" /></>}>
+      <Section title="Decision queue" note="These items crossed a threshold in the current data, and the thresholds can be edited further down this page.">
         <Queue />
       </Section>
 
       <div className="grid-2" style={{ marginTop: 6 }}>
-        <Section title="Where the bets go" note="RACE = (expected pre-fest cash × confidence) ÷ (budget + team hours × ₹400)">
+        <Section title="Strategy ranking" note="Strategies are ranked by risk-adjusted cash per rupee of budget and team time.">
           <div className="panel pad">
             <BarList
               rows={ranked.map((r) => {
                 const s = st.plan.strategies.find((x) => x.id === r.id)!;
-                return { label: `${r.rank}. ${s.name}`, value: r.race ?? 0, color: s.color, note: `${BET_LABEL[s.bet]} · ${inrC(r.contribution)} ${s.id === 'S3' ? 'uplift' : 'pre-fest'} · conf. ${pct(s.confidence)}` };
+                return { label: `${r.rank}. ${s.name}`, value: r.race ?? 0, color: `var(--strat-${s.id})`, note: `${BET_LABEL[s.bet]}, ${inrC(r.contribution)} ${s.id === 'S3' ? 'added by faster collection' : 'before the festival'}, confidence ${pct(s.confidence)}` };
               })}
               format={(n) => n.toFixed(2)}
             />
           </div>
         </Section>
-        <Section title="Bets" note="explicit choices">
+        <Section title="Strategy decisions">
           <div className="table-wrap">
             <table className="t">
               <tbody>
@@ -441,7 +440,7 @@ export default function Decide() {
                   </td>
                   <td>
                     <div className="cell-name">In-kind barter, pay-per-performance retainers, ticket revenue share</div>
-                    <div className="cell-sub">None of them puts cash in the bank before the fest opens.</div>
+                    <div className="cell-sub">None of these options brings in cash before the festival opens.</div>
                   </td>
                 </tr>
               </tbody>
@@ -450,11 +449,11 @@ export default function Decide() {
         </Section>
       </div>
 
-      <Section title="Scenario & reallocation simulator" note={<>strategy funnel model <Prov kind="assumption" /></>}>
+      <Section title="Scenario and budget simulator" note="Every value in this simulator is a planning assumption.">
         <Simulator />
       </Section>
 
-      <Section title="Targets & thresholds" note="edits persist and re-run every verdict, alert and copilot answer">
+      <Section title="Targets and thresholds" note="Saved changes update every verdict, alert and analyst answer.">
         <TargetsAndThresholds />
       </Section>
     </>

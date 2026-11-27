@@ -1,125 +1,13 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useAppState, useSnapshot } from '../store/store';
-import { campaignMetrics, cashTimeline, funnel, kpis, type Filter, type Kpis } from '../engine/metrics';
+import { campaignMetrics, cashTimeline, funnel, kpis, type Filter } from '../engine/metrics';
 import { inrC, pct, sum } from '../engine/format';
 import { fmtDate } from '../engine/time';
 import { CashTimeline, FunnelChart } from '../ui/charts';
 import { Prov, Section, VerdictPill } from '../ui/primitives';
+import { ActivityLog } from '../ui/ActivityLog';
 import { useUi } from '../App';
 import { INDUSTRIES } from '../copilot/resolve';
-
-function Delta({ a, b, money = true, invert = false }: { a: number; b: number; money?: boolean; invert?: boolean }) {
-  const d = a - b;
-  if (Math.round(d) === 0) return null;
-  const good = invert ? d < 0 : d > 0;
-  return (
-    <span className={`kpi-delta ${good ? 'good' : 'bad'}`} title="Live minus original baseline">
-      {d > 0 ? '+' : '−'}
-      {money ? inrC(Math.abs(d)) : Math.abs(d)}
-    </span>
-  );
-}
-
-export function KpiStrip({ k, base }: { k: Kpis; base?: Kpis }) {
-  const maxScale = Math.max(k.targetStretch, k.projected.total, k.cashPreFest) * 1.04;
-  const w = (v: number) => `${Math.min(100, (v / maxScale) * 100)}%`;
-  return (
-    <div className="kpis">
-      <div className="kpi hero">
-        <div className="kpi-label">
-          Cash collected before fest <Prov kind="simulated" />
-        </div>
-        <div className="kpi-value">
-          {inrC(k.cashPreFest)}
-          {base && <Delta a={k.cashPreFest} b={base.cashPreFest} />}
-        </div>
-        <div className="kpi-sub">
-          {pct(k.progressBase)} of base {inrC(k.targetBase)} · stretch {inrC(k.targetStretch)}
-        </div>
-        <div className="bullet" role="img" aria-label={`Collected ${inrC(k.cashPreFest)}, projected ${inrC(k.projected.total)}, base ${inrC(k.targetBase)}, stretch ${inrC(k.targetStretch)}`}>
-          <div className="fill proj" style={{ width: w(k.projected.total) }} />
-          <div className="fill" style={{ width: w(k.cashPreFest) }} />
-          <div className="tick" style={{ left: w(k.targetBase) }} title={`Base ${inrC(k.targetBase)}`} />
-          <div className="tick stretch" style={{ left: w(k.targetStretch) }} title={`Stretch ${inrC(k.targetStretch)}`} />
-        </div>
-        <div className="bullet-legend">
-          <span>
-            <i style={{ background: 'var(--accent)' }} />
-            collected
-          </span>
-          <span>
-            <i style={{ background: 'var(--accent-soft)' }} />
-            projected
-          </span>
-          <span>
-            <i style={{ background: 'var(--ink)', width: 2 }} />
-            base
-          </span>
-          <span>
-            <i style={{ background: 'var(--ink-4)', width: 2 }} />
-            stretch <Prov kind="assumption" />
-          </span>
-        </div>
-      </div>
-      <div className="kpi">
-        <div className="kpi-label">
-          Contracted cash <Prov kind="dataset" />
-        </div>
-        <div className="kpi-value">
-          {inrC(k.contractedCash)}
-          {base && <Delta a={k.contractedCash} b={base.contractedCash} />}
-        </div>
-        <div className="kpi-sub">
-          {k.signedCashCount} cash deals · +{inrC(k.contractedInKind)} in-kind
-        </div>
-      </div>
-      <div className="kpi">
-        <div className="kpi-label">
-          Projected pre-fest <Prov kind="derived" />
-        </div>
-        <div className="kpi-value">
-          {inrC(k.projected.total)}
-          {base && <Delta a={k.projected.total} b={base.projected.total} />}
-        </div>
-        <div className={`kpi-sub ${k.gapToBase < 0 ? 'bad' : 'good'}`}>
-          {k.gapToBase < 0 ? '−' : '+'}
-          {inrC(Math.abs(k.gapToBase))} vs base
-        </div>
-      </div>
-      <div className="kpi">
-        <div className="kpi-label">
-          Weighted pipeline <Prov kind="derived" />
-        </div>
-        <div className="kpi-value">
-          {inrC(k.weightedPipeline)}
-          {base && <Delta a={k.weightedPipeline} b={base.weightedPipeline} />}
-        </div>
-        <div className="kpi-sub">open {inrC(k.openPipeline)}</div>
-      </div>
-      <div className="kpi">
-        <div className="kpi-label">
-          Funnel conversion <Prov kind="dataset" />
-        </div>
-        <div className="kpi-value">{pct(k.funnelConversion, 1)}</div>
-        <div className="kpi-sub">
-          {k.signed}/{k.prospects} · prop→signed {pct(k.proposalToSigned)}
-        </div>
-      </div>
-      <div className="kpi">
-        <div className="kpi-label">
-          Remaining budget <Prov kind="simulated" />
-        </div>
-        <div className="kpi-value">
-          {inrC(k.remainingBudget)}
-          {base && <Delta a={k.remainingBudget} b={base.remainingBudget} />}
-        </div>
-        <div className="kpi-sub">
-          {inrC(k.spendToDate)} of {inrC(k.totalBudget)} spent
-        </div>
-      </div>
-    </div>
-  );
-}
 
 type SortKey = 'cash' | 'signed' | 'variance' | 'roi' | 'spend' | 'proposals';
 
@@ -129,7 +17,6 @@ export default function Measure() {
   const baseSnap = useSnapshot(undefined, 'baseline');
   const { compare, go } = useUi();
   const k = useMemo(() => kpis(snap), [snap]);
-  const kb = useMemo(() => (compare ? kpis(baseSnap) : undefined), [compare, baseSnap]);
   const [f, setF] = useState<Filter>({});
   const stages = useMemo(() => funnel(snap, f), [snap, f]);
   const baseStages = useMemo(() => (compare ? funnel(baseSnap, f) : undefined), [compare, baseSnap, f]);
@@ -157,39 +44,73 @@ export default function Measure() {
 
   return (
     <>
-      <KpiStrip k={k} base={kb} />
-      <div className="row-wrap small" style={{ marginTop: 10, color: 'var(--ink-2)' }}>
+      <div className="stat-row" aria-label="Pipeline, budget and dataset targets">
+        <div className="stat">
+          <span className="stat-label">
+            Weighted pipeline <Prov kind="derived" />
+          </span>
+          <span className="stat-value">{inrC(k.weightedPipeline)}</span>
+          <span className="stat-sub">of {inrC(k.openPipeline)} open</span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">
+            Prospect to signed <Prov kind="dataset" />
+          </span>
+          <span className="stat-value">{pct(k.funnelConversion, 1)}</span>
+          <span className="stat-sub">
+            {k.signed} of {k.prospects} brands
+          </span>
+        </div>
+        <div className="stat">
+          <span className="stat-label">
+            Remaining budget <Prov kind="simulated" />
+          </span>
+          <span className="stat-value">{inrC(k.remainingBudget)}</span>
+          <span className="stat-sub">{inrC(k.spendToDate)} spent</span>
+        </div>
         {t ? (
           <>
-            <span>
-              Dataset plan <span className="muted">({t.version}, from {fmtDate(t.effectiveAt)})</span> <Prov kind="dataset" />
-            </span>
-            <span>
-              Qualified brands <b className="mono">{k.qualifiedBrands}</b>/<span className="mono">{t.qualifiedGoal}</span>{' '}
-              <span className={`pill ${k.qualifiedBrands >= t.qualifiedGoal ? 'good' : 'warn'}`}>{k.qualifiedBrands >= t.qualifiedGoal ? 'met' : `${t.qualifiedGoal - k.qualifiedBrands} short`}</span>
-            </span>
-            <span>
-              Confirmed partnerships <b className="mono">{k.confirmedPartnerships}</b>/<span className="mono">{t.confirmedGoal}</span>{' '}
-              <span className={`pill ${k.confirmedPartnerships >= t.confirmedGoal ? 'good' : 'warn'}`}>
-                {k.confirmedPartnerships >= t.confirmedGoal ? 'met' : `${t.confirmedGoal - k.confirmedPartnerships} short`}
+            <div className="stat">
+              <span className="stat-label">
+                Qualified brands <Prov kind="dataset" />
               </span>
-            </span>
+              <span className="stat-value">
+                {k.qualifiedBrands} <span className="stat-of">of {t.qualifiedGoal}</span>
+              </span>
+              <span className={`stat-sub ${k.qualifiedBrands >= t.qualifiedGoal ? 'good' : 'warn'}`}>{k.qualifiedBrands >= t.qualifiedGoal ? 'Target met' : `${t.qualifiedGoal - k.qualifiedBrands} below target`}</span>
+            </div>
+            <div className="stat">
+              <span className="stat-label">
+                Confirmed partnerships <Prov kind="dataset" />
+              </span>
+              <span className="stat-value">
+                {k.confirmedPartnerships} <span className="stat-of">of {t.confirmedGoal}</span>
+              </span>
+              <span className={`stat-sub ${k.confirmedPartnerships >= t.confirmedGoal ? 'good' : 'warn'}`}>
+                {k.confirmedPartnerships >= t.confirmedGoal ? 'Target met' : `${t.confirmedGoal - k.confirmedPartnerships} below target`}
+              </span>
+            </div>
           </>
         ) : (
-          <span className="muted">No dataset target version is in effect yet on this date.</span>
+          <div className="stat">
+            <span className="stat-sub">No dataset target applies on this date.</span>
+          </div>
         )}
-        <span className="spacer" />
-        <span className="muted">
-          Overdue receivables <b className="mono bad">{inrC(k.overdueAmount)}</b> ({k.overdueCount})
-        </span>
       </div>
 
-      <div className="grid-2" style={{ marginTop: 22 }}>
-        <Section
-          title="Funnel"
-          note={<>brands → opportunities → cash · cash stage <Prov kind="simulated" /></>}
-          right={
-            <div className="filters" style={{ margin: 0 }}>
+      <div className="ws-grid">
+        <div className="widget">
+          <div className="widget-head">
+            <span className="widget-title">Cumulative cash</span>
+            <span className="widget-note">{snap.isPostFest ? 'Shown up to the festival opening.' : `Shown up to ${fmtDate(snap.asOf, true)}.`}</span>
+          </div>
+          <CashTimeline points={tl} stretchTarget={k.targetStretch} />
+        </div>
+        <ActivityLog />
+        <div className="widget">
+          <div className="widget-head">
+            <span className="widget-title">Sponsorship funnel</span>
+            <div className="filters" style={{ margin: '0 0 0 auto' }}>
               <select value={f.strategyId ?? ''} onChange={(e) => setF({ ...f, strategyId: e.target.value || undefined, campaignId: undefined })} aria-label="Filter funnel by strategy">
                 <option value="">All strategies</option>
                 {st.plan.strategies.map((s) => (
@@ -213,22 +134,15 @@ export default function Measure() {
                 ))}
               </select>
             </div>
-          }
-        >
-          <div className="panel pad">
-            <FunnelChart stages={stages} compare={baseStages} />
           </div>
-        </Section>
-        <Section title="Cash over time" note={snap.isPostFest ? 'up to fest opening' : `to ${fmtDate(snap.asOf)}`}>
-          <div className="panel pad">
-            <CashTimeline points={tl} stretchTarget={k.targetStretch} />
-          </div>
-        </Section>
+          <FunnelChart stages={stages} compare={baseStages} />
+          <p className="widget-foot">Prospects and conversations count brands, proposals and signed deals count opportunities, and the cash row comes from the simulated payment ledger.</p>
+        </div>
       </div>
 
       <Section
-        title="Campaigns"
-        note="Scale / Iterate / Stop verdicts apply the thresholds set in Decide"
+        title="Campaign performance"
+        note="Each verdict applies the scale, iterate and stop thresholds that are set in the Decide workspace."
         right={
           <div className="filters" style={{ margin: 0 }}>
             <select value={tf.strategy ?? ''} onChange={(e) => setTf({ ...tf, strategy: e.target.value || undefined })} aria-label="Filter campaigns by strategy">
@@ -269,9 +183,9 @@ export default function Measure() {
                 {sortTh('proposals', 'Proposals')}
                 {sortTh('signed', 'Signed')}
                 <th className="n">Signed cash</th>
-                {sortTh('cash', 'Cash pre-fest')}
+                {sortTh('cash', 'Cash before festival')}
                 <th className="n">Open pipeline</th>
-                {sortTh('variance', 'Proj. vs target')}
+                {sortTh('variance', 'Projected vs target')}
                 {sortTh('roi', 'Cash ROI')}
                 <th>Verdict</th>
               </tr>
@@ -282,7 +196,7 @@ export default function Measure() {
                   <tr onClick={() => setOpen(open === r.id ? null : r.id)} style={{ cursor: 'pointer' }} className={open === r.id ? 'expanded' : ''}>
                     <td>
                       <div className="row" style={{ gap: 8 }}>
-                        <span className="swatch" style={{ background: st.plan.strategies.find((s) => s.id === r.strategyId)?.color ?? '#cbd5e1' }} />
+                        <span className="swatch" style={{ background: r.strategyId ? `var(--strat-${r.strategyId})` : 'var(--ink-4)' }} />
                         <div>
                           <div className="cell-name">
                             {r.name} {r.origin !== 'source' && <Prov kind="simulated" />}
@@ -299,7 +213,7 @@ export default function Measure() {
                     <td className="n">{r.strategyId === 'S3' ? '—' : r.proposals}</td>
                     <td className="n">{r.strategyId === 'S3' ? '—' : `${r.signed}${r.signedRate !== null ? ` · ${pct(r.signedRate)}` : ''}`}</td>
                     <td className="n">{r.strategyId === 'S3' ? '—' : inrC(r.signedCash)}</td>
-                    <td className="n">{r.strategyId === 'S3' ? <span title="The desk manages every invoice; its cash is attributed to the deals' campaigns">{pct(r.advanceClearance)} clr</span> : inrC(r.cashPreFest)}</td>
+                    <td className="n">{r.strategyId === 'S3' ? <span title="The cash desk manages every invoice, so its collections are counted under each deal's own campaign.">{pct(r.advanceClearance)} cleared</span> : inrC(r.cashPreFest)}</td>
                     <td className="n">{r.strategyId === 'S3' ? '—' : `${inrC(r.openValue)}${r.stalledCount ? ` · ${r.stalledCount}⚠` : ''}`}</td>
                     <td className={`n ${r.variance < 0 ? 'bad' : 'good'}`}>{r.strategyId === 'S3' ? '—' : `${r.variance < 0 ? '−' : '+'}${inrC(Math.abs(r.variance))}`}</td>
                     <td className="n">{r.cashRoi === null || r.strategyId === 'S3' ? '—' : `${r.cashRoi.toFixed(1)}×`}</td>
@@ -312,7 +226,7 @@ export default function Measure() {
                       <td colSpan={12}>
                         <div className="row-wrap small" style={{ alignItems: 'flex-start', gap: 28 }}>
                           <div className="stack" style={{ maxWidth: 520 }}>
-                            <b>Why {r.verdict.replace('_', ' ')}</b>
+                            <b>Reason for this verdict</b>
                             {r.reasons.map((x) => (
                               <span key={x} className="ink2">
                                 · {x}
@@ -334,13 +248,13 @@ export default function Measure() {
                           <div className="spacer" />
                           <div className="row">
                             <button className="btn sm" onClick={() => go('execute', { tab: 'deals', campaign: r.id })}>
-                              Deals
+                              View deals
                             </button>
                             <button className="btn sm" onClick={() => go('diagnose', { campaign: r.id })}>
-                              Diagnose
+                              Open diagnosis
                             </button>
                             <button className="btn sm" onClick={() => go('execute', { tab: 'campaigns', edit: r.id })}>
-                              Edit
+                              Edit campaign
                             </button>
                           </div>
                         </div>
@@ -350,7 +264,7 @@ export default function Measure() {
                 </Fragment>
               ))}
               <tr className="total">
-                <td colSpan={2}>Acquisition campaigns ({acq.length})</td>
+                <td colSpan={2}>Total for {acq.length} acquisition campaigns</td>
                 <td className="n">{inrC(sum(acq.map((r) => r.budget)))}</td>
                 <td className="n">{inrC(sum(acq.map((r) => r.spendToDate)))}</td>
                 <td className="n">{sum(acq.map((r) => r.proposals))}</td>
@@ -366,7 +280,7 @@ export default function Measure() {
           </table>
         </div>
         <div className="tiny muted" style={{ marginTop: 6 }}>
-          Proposals, signed counts and values: dataset. Budget, spend, cash and ROI (contracted cash ÷ spend to date): simulated. Targets and verdict thresholds: assumptions. Click a row for the triggering threshold.
+          Proposal and deal figures come from the dataset, budget, spend, cash and return figures are simulated, targets and verdict thresholds are assumptions, and you can select a row to see the threshold behind its verdict.
         </div>
       </Section>
     </>

@@ -345,7 +345,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
                     return (
                       <tr key={s.id}>
                         <td className="nowrap">
-                          <span className="swatch" style={{ background: s.color, marginRight: 5 }} />
+                          <span className="swatch" style={{ background: `var(--strat-${s.id})`, marginRight: 5 }} />
                           {s.id} {s.short}
                         </td>
                         <td className="n">{inrC(b.budget)}</td>
@@ -426,7 +426,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
                     </td>
                     <td>
                       <div style={{ fontWeight: 650 }}>
-                        <span className="swatch" style={{ background: s.color, marginRight: 5 }} />
+                        <span className="swatch" style={{ background: `var(--strat-${s.id})`, marginRight: 5 }} />
                         {s.name}
                       </div>
                       <div className="ink2">{c.idea}</div>
@@ -497,7 +497,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
               {strategies.map((s) => (
                 <tr key={s.id}>
                   <td style={{ fontWeight: 650 }}>
-                    <span className="swatch" style={{ background: s.color, marginRight: 5 }} />
+                    <span className="swatch" style={{ background: `var(--strat-${s.id})`, marginRight: 5 }} />
                     {s.short}
                   </td>
                   <td>
@@ -557,10 +557,10 @@ export default function Strategy({ print = false }: { print?: boolean }) {
           <span>Candidate name on slide 1</span>
           <input className="input" value={name} onChange={(e) => store.setCandidate(e.target.value)} style={{ width: 220 }} />
         </label>
-        <span className="small muted">Numbers come from the strategy model, the thresholds in Decide and the provided dataset; edit them there and the slides follow.</span>
+        <span className="small muted">The slide figures come from the strategy model, the thresholds in Decide and the provided dataset, so changes made there appear here.</span>
         <span className="spacer" />
         <button className="btn primary" onClick={() => window.print()}>
-          Print / save as PDF
+          Print or save as PDF
         </button>
       </div>
       {content}

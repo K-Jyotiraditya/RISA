@@ -2,11 +2,12 @@ import { useMemo, useRef, useState } from 'react';
 import type { FunnelStage, Driver } from '../engine/metrics';
 import { inrC, pct } from '../engine/format';
 import { fmtDate } from '../engine/time';
+import { Prov } from './primitives';
 
 // Hand-built SVG/HTML charts: thin marks, hairline grids, one accent hue for
 // magnitude, status colours only where the colour means good/bad.
 
-const ORDINAL = ['#99f6e4', '#5eead4', '#2dd4bf', '#14b8a6', '#0f766e']; // funnel stages, light -> dark
+const ORDINAL = ['var(--ord-1)', 'var(--ord-2)', 'var(--ord-3)', 'var(--ord-4)', 'var(--ord-5)']; // funnel stages, theme ramp
 
 export function FunnelChart({ stages, compare }: { stages: FunnelStage[]; compare?: FunnelStage[] }) {
   const max = Math.max(1, ...stages.map((s) => s.count));
@@ -87,44 +88,44 @@ export function CashTimeline({ points, stretchTarget, height = 230 }: { points: 
     <div className="chart">
       <div className="legend">
         <span>
-          <i className="key-line" style={{ background: '#0f766e' }} /> Cash collected <span className="tag sim">sim</span>
+          <i className="key-line" style={{ background: 'var(--chart-primary)' }} /> Cash collected <Prov kind="simulated" />
         </span>
         <span>
-          <i className="key-line" style={{ background: '#94a3b8' }} /> Contracted cash <span className="tag">data</span>
+          <i className="key-line" style={{ background: 'var(--chart-secondary)' }} /> Contracted cash <Prov kind="dataset" />
         </span>
         <span>
-          <i className="key-line" style={{ background: 'repeating-linear-gradient(90deg,#0f172a 0 4px,transparent 4px 7px)' }} /> Base target path <span className="tag asm">assump</span>
+          <i className="key-line" style={{ background: 'repeating-linear-gradient(90deg,var(--chart-target) 0 4px,transparent 4px 7px)' }} /> Base target path <Prov kind="assumption" />
         </span>
       </div>
       <div ref={ref} onMouseMove={onMove} onMouseLeave={() => setHover(null)} style={{ position: 'relative' }}>
-        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Cumulative cash collected versus contracted and target path">
+        <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Cumulative cash collected compared with contracted cash and the base target path">
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#eef2f6" strokeWidth={1} />
-              <text x={pad.l - 6} y={y(t) + 3.5} textAnchor="end" fontSize="10" fill="#64748b" fontFamily="var(--mono)">
+              <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} style={{ stroke: 'var(--chart-grid)' }} strokeWidth={1} />
+              <text x={pad.l - 6} y={y(t) + 3.5} textAnchor="end" fontSize="10" style={{ fill: 'var(--chart-axis)', fontVariantNumeric: 'tabular-nums' }}>
                 {t === 0 ? '0' : inrC(t, t % 100_000 ? 1 : 0)}
               </text>
             </g>
           ))}
           {months.map(({ p, i }) => (
-            <text key={p.date} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#64748b">
+            <text key={p.date} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" style={{ fill: 'var(--chart-axis)' }}>
               {fmtDate(p.date)}
             </text>
           ))}
-          <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} stroke="#cbd5e1" />
-          <path d={line('target')} fill="none" stroke="#0f172a" strokeWidth={1.25} strokeDasharray="4 3" />
-          <path d={line('contracted')} fill="none" stroke="#94a3b8" strokeWidth={2} strokeLinejoin="round" />
-          <path d={area} fill="#0f766e" opacity={0.08} />
-          <path d={line('collected')} fill="none" stroke="#0f766e" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-          <circle cx={x(points.length - 1)} cy={y(last.collected)} r={4.5} fill="#0f766e" stroke="#fff" strokeWidth={2} />
-          <text x={x(points.length - 1) - 8} y={y(last.collected) - 9} textAnchor="end" fontSize="11" fontWeight={600} fill="#0f172a" fontFamily="var(--mono)">
+          <line x1={pad.l} x2={W - pad.r} y1={y(0)} y2={y(0)} style={{ stroke: 'var(--chart-base)' }} />
+          <path d={line('target')} fill="none" style={{ stroke: 'var(--chart-target)' }} strokeWidth={1.25} strokeDasharray="4 3" />
+          <path d={line('contracted')} fill="none" style={{ stroke: 'var(--chart-secondary)' }} strokeWidth={2} strokeLinejoin="round" />
+          <path d={area} style={{ fill: 'var(--chart-primary)' }} opacity={0.1} />
+          <path d={line('collected')} fill="none" style={{ stroke: 'var(--chart-primary)' }} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <circle cx={x(points.length - 1)} cy={y(last.collected)} r={4.5} style={{ fill: 'var(--chart-primary)', stroke: 'var(--surface)' }} strokeWidth={2} />
+          <text x={x(points.length - 1) - 8} y={y(last.collected) - 9} textAnchor="end" fontSize="11" fontWeight={600} style={{ fill: 'var(--ink)', fontVariantNumeric: 'tabular-nums' }}>
             {inrC(last.collected)}
           </text>
           {hover !== null && (
             <g>
-              <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={y(0)} stroke="#94a3b8" strokeWidth={1} />
-              <circle cx={x(hover)} cy={y(points[hover].collected)} r={4} fill="#0f766e" stroke="#fff" strokeWidth={2} />
-              <circle cx={x(hover)} cy={y(points[hover].contracted)} r={4} fill="#94a3b8" stroke="#fff" strokeWidth={2} />
+              <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={y(0)} style={{ stroke: 'var(--chart-secondary)' }} strokeWidth={1} />
+              <circle cx={x(hover)} cy={y(points[hover].collected)} r={4} style={{ fill: 'var(--chart-primary)', stroke: 'var(--surface)' }} strokeWidth={2} />
+              <circle cx={x(hover)} cy={y(points[hover].contracted)} r={4} style={{ fill: 'var(--chart-secondary)', stroke: 'var(--surface)' }} strokeWidth={2} />
             </g>
           )}
         </svg>
@@ -150,7 +151,7 @@ export function Waterfall({ plan, actual, drivers }: { plan: number; actual: num
       out.push({ label: d.label, from: run, to: run + d.effect, kind: d.effect >= 0 ? 'pos' : 'neg', d });
       run += d.effect;
     }
-    out.push({ label: 'Actual pre-fest cash', from: 0, to: actual, kind: 'total' });
+    out.push({ label: 'Actual cash before festival', from: 0, to: actual, kind: 'total' });
     return out;
   }, [plan, actual, drivers]);
   const max = Math.max(...rows.map((r) => Math.max(r.from, r.to)), 1);
@@ -159,19 +160,19 @@ export function Waterfall({ plan, actual, drivers }: { plan: number; actual: num
     <div className="chart">
       <div className="legend">
         <span>
-          <span className="swatch" style={{ background: '#0f766e' }} /> Plan / actual total
+          <span className="swatch" style={{ background: 'var(--wf-total)' }} /> Plan and actual totals
         </span>
         <span>
-          <span className="swatch" style={{ background: '#b91c1c' }} /> Driver reduced cash
+          <span className="swatch" style={{ background: 'var(--wf-neg)' }} /> Reduced cash
         </span>
         <span>
-          <span className="swatch" style={{ background: '#15803d' }} /> Driver added cash
+          <span className="swatch" style={{ background: 'var(--wf-pos)' }} /> Added cash
         </span>
       </div>
       {rows.map((r, i) => {
         const a = (Math.min(r.from, r.to) / max) * W;
         const w = Math.max(0.4, (Math.abs(r.to - r.from) / max) * W);
-        const color = r.kind === 'total' ? '#0f766e' : r.kind === 'neg' ? '#b91c1c' : '#15803d';
+        const color = r.kind === 'total' ? 'var(--wf-total)' : r.kind === 'neg' ? 'var(--wf-neg)' : 'var(--wf-pos)';
         return (
           <div
             key={r.label}
@@ -260,7 +261,7 @@ export function BarList({ rows, format = (n: number) => n.toFixed(1), max }: { r
             {r.note && <div className="tiny muted">{r.note}</div>}
           </div>
           <div style={{ height: 14, position: 'relative' }}>
-            <div style={{ position: 'absolute', left: 0, top: 1, bottom: 1, width: `${Math.max(0.6, (r.value / m) * 100)}%`, background: r.color ?? '#0f766e', borderRadius: '0 4px 4px 0' }} />
+            <div style={{ position: 'absolute', left: 0, top: 1, bottom: 1, width: `${Math.max(0.6, (r.value / m) * 100)}%`, background: r.color ?? 'var(--accent)', borderRadius: '0 4px 4px 0' }} />
           </div>
           <div className="mono small right">{format(r.value)}</div>
         </div>

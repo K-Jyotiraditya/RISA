@@ -155,7 +155,7 @@ function Evidence({ calls }: { calls: ToolCall[] }) {
   return (
     <details className="cp-evidence">
       <summary>
-        Evidence · {calls.length} tool call{calls.length === 1 ? '' : 's'} · {prov.join(', ') || 'derived'}
+        Data used: {calls.length} tool call{calls.length === 1 ? '' : 's'} ({prov.join(', ') || 'derived'})
       </summary>
       <ul>
         {calls.map((c, i) => (
@@ -180,14 +180,14 @@ function ActionCard({ id, onDone }: { id: string; onDone: (p: PendingAction) => 
       <div className="row">
         <span className="cp-card-title">{p.title}</span>
         <span className="spacer" />
-        <span className={`pill ${p.status === 'confirmed' ? 'good' : p.status === 'pending' ? 'warn' : 'neutral'}`}>{p.status === 'pending' ? 'needs confirmation' : p.status}</span>
+        <span className={`pill ${p.status === 'confirmed' ? 'good' : p.status === 'pending' ? 'warn' : 'neutral'}`}>{p.status === 'pending' ? 'Waiting for confirmation' : p.status === 'confirmed' ? 'Confirmed' : p.status === 'cancelled' ? 'Cancelled' : 'Failed'}</span>
       </div>
       <ul>
         {p.lines.map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
-      {p.rationale && <div className="small ink2">Why: {p.rationale}</div>}
+      {p.rationale && <div className="small ink2">Reason: {p.rationale}</div>}
       {p.status === 'pending' && (
         <div className="row" style={{ marginTop: 8 }}>
           <button
@@ -298,13 +298,13 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
         <span className="cp-title">Analyst</span>
         <span
           className={`cp-mode ${status?.configured ? 'live' : ''}`}
-          title={status?.configured ? `Free LLM routing: ${status.route?.join(' → ')}` : 'No LLM key on the server: rule-based fallback'}
+          title={status?.configured ? `Free models are tried in this order: ${status.route?.join(', ')}.` : 'No model key is set on the server, so answers come from the rule-based fallback.'}
         >
-          {status === null ? 'connecting…' : status.configured ? `LLM · ${lastModel ? lastModel.split('/').pop()?.replace(':free', '') : `${status.route?.length} free models`}` : 'No LLM key'}
+          {status === null ? 'Checking model' : status.configured ? (lastModel ? `Model: ${lastModel.split('/').pop()?.replace(':free', '')}` : `${status.route?.length} free models`) : 'No model key'}
         </span>
         <span className="tiny muted">as of {fmtDate(st.settings.asOf)}</span>
         <span className="spacer" />
-        <button className="btn ghost sm" onClick={() => setSettings((s) => !s)} aria-expanded={settings} title="Model routing">
+        <button className="btn ghost sm" onClick={() => setSettings((s) => !s)} aria-expanded={settings} title="Show the model order">
           ⚙
         </button>
         <button className="btn ghost sm" onClick={onClose} title="Close analyst" aria-label="Close analyst">
@@ -316,7 +316,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
           {status?.configured ? (
             <>
               <div className="muted" style={{ marginBottom: 4 }}>
-                Free model route (tried in order; a rate-limited or failing model is skipped):
+                Models are tried in this order, and a model that is rate-limited or failing is skipped.
               </div>
               <ol style={{ margin: '0 0 6px', paddingLeft: 18 }} className="mono tiny">
                 {status.route?.map((r) => (
@@ -348,7 +348,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
         {!msgs.length && (
           <div>
             <p className="small ink2" style={{ marginTop: 0 }}>
-              An LLM answers your questions by calling tools over the live command-center data (as of the operating date). It labels what is <b>dataset</b> vs <b>simulated</b> vs <b>assumption</b>, says when the data can't answer, and prepares changes for you to confirm.
+              Ask a question and a language model will answer it from the data in this app as of the selected date, label each figure as dataset, simulated or assumption, say when the data cannot answer, and prepare any change for you to confirm.
             </p>
             <div className="cp-suggest">
               {SUGGESTIONS.map((s) => (
@@ -372,10 +372,10 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
                 <ActionCard key={id} id={id} onDone={onActionDone} />
               ))}
               {m.calls && <Evidence calls={m.calls} />}
-              {m.via && <div className="tiny muted" style={{ marginTop: 4 }}>Answered by {m.via}</div>}
+              {m.via && <div className="tiny muted" style={{ marginTop: 4 }}>Answered by {m.via.split(' · ')[1]} through {m.via.split(' · ')[0] === 'openrouter' ? 'OpenRouter' : m.via.split(' · ')[0] === 'groq' ? 'Groq' : 'Gemini'}.</div>}
               {m.attempts && m.attempts.length > 0 && (
                 <details className="cp-evidence">
-                  <summary>{m.mode === 'llm' ? `Models skipped · ${m.attempts.length}` : `Model attempts · ${m.attempts.length}`}</summary>
+                  <summary>{m.mode === 'llm' ? `Models skipped (${m.attempts.length})` : `Model attempts (${m.attempts.length})`}</summary>
                   <ul>
                     {m.attempts.map((a, i) => (
                       <li key={i}>
@@ -408,11 +408,11 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
               send();
             }
           }}
-          placeholder="Ask about cash, campaigns, deals, collections… or ask me to create a task"
+          placeholder="Ask a question about cash, campaigns, deals or invoices, or ask for a task to be created."
           aria-label="Ask the analyst"
         />
         <div className="row" style={{ marginTop: 6 }}>
-          <span className="tiny muted">Enter to send · changes need your confirmation</span>
+          <span className="tiny muted">Press Enter to send, and note that no change is made until you confirm it.</span>
           <span className="spacer" />
           <button className="btn sm primary" onClick={() => send()} disabled={busy || !input.trim()}>
             Send

@@ -101,7 +101,7 @@ export function funnel(s: Snapshot, f: Filter = {}): FunnelStage[] {
     { key: 'conversations', label: 'Conversations', count: conv.length, value: null, conv: ratio(conv.length, brands.length), avgDays: mean(dP2C), unit: 'brands', note: 'Positive/neutral reply, meeting, or inbound submission' },
     { key: 'proposals', label: 'Proposals sent', count: proposals.length, value: sum(proposals.map((o) => o.proposedValue)), conv: ratio(proposals.length, conv.length), avgDays: mean(dC2P), unit: 'opportunities', note: 'Opportunities that reached proposal_sent or later' },
     { key: 'signed', label: 'Signed deals', count: signed.length, value: sum(signed.map((o) => o.confirmedValue)), conv: ratio(signed.length, proposals.length), avgDays: mean(dP2S), unit: 'opportunities', note: `Latest stage partner_confirmed · ${signedCash.length} cash (${inrC(signedCashValue)}), ${signed.length - signedCash.length} in-kind` },
-    { key: 'cash', label: 'Cash collected (pre-fest)', count: cashDeals.size, value: cash, conv: ratio(cash, signedCashValue), avgDays: mean(dS2C), unit: 'deals', note: 'Simulated receipts net of 2% TDS, received before fest opening · conv. = ₹ collected / ₹ signed cash' },
+    { key: 'cash', label: 'Cash collected before festival', count: cashDeals.size, value: cash, conv: ratio(cash, signedCashValue), avgDays: mean(dS2C), unit: 'deals', note: 'Simulated receipts net of 2% TDS, received before fest opening · conv. = ₹ collected / ₹ signed cash' },
   ];
 }
 
@@ -672,7 +672,7 @@ export function varianceDrivers(s: Snapshot) {
     { key: 'prop', label: 'Proposal rate', kind: 'rate' },
     { key: 'close', label: 'Close rate (cash deals)', kind: 'rate' },
     { key: 'deal', label: 'Average cash deal size', kind: 'value' },
-    { key: 'collect', label: 'Cash realization pre-fest', kind: 'rate' },
+    { key: 'collect', label: 'Share of signed cash collected', kind: 'rate' },
   ];
   const prod = (o: typeof plan) => o.prospects * o.conv * o.prop * o.close * o.deal * o.collect;
   const cur = { ...plan };
@@ -831,7 +831,7 @@ export function decisionQueue(s: Snapshot, cms = campaignMetrics(s)): DecisionIt
       id: 'Q-coverage',
       severity: 'high',
       kind: 'coverage',
-      title: `Projected pre-fest cash covers ${pct(coverage)} of the base target`,
+      title: `Projected cash before the festival covers ${pct(coverage)} of the base target`,
       evidence: [
         `Collected ${inrC(k.projected.collected)} + expected receivables ${inrC(k.projected.receivables)} + expected pipeline ${inrC(k.projected.pipeline)} = ${inrC(k.projected.total)}`,
         `Base target ${inrC(k.targetBase)}; ${Math.max(0, Math.ceil(s.daysToFest))} day(s) to fest`,

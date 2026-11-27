@@ -30,48 +30,48 @@ export default function Diagnose() {
     <>
       <div className="panel pad" style={{ borderLeft: '3px solid var(--bad)' }}>
         <div style={{ fontSize: 15, fontWeight: 600 }}>
-          Pre-fest cash is {inrC(Math.abs(gap))} {gap < 0 ? 'behind' : 'ahead of'} plan-to-date. The two largest drivers are {worst[0].label.toLowerCase()} ({inrC(worst[0].effect)}) and {worst[1].label.toLowerCase()} ({inrC(worst[1].effect)}).
+          Cash collected before the festival is {inrC(Math.abs(gap))} {gap < 0 ? 'behind' : 'ahead of'} the plan to date, and the two largest causes are {worst[0].label.toLowerCase()} ({inrC(worst[0].effect)}) and {worst[1].label.toLowerCase()} ({inrC(worst[1].effect)}).
         </div>
         <div className="small ink2" style={{ marginTop: 6 }}>
-          {sms
+          {`Signed proposals by strategy are ${sms
             .filter((m) => m.proposals > 0)
-            .map((m) => `${m.strategy.short}: ${m.signed}/${m.proposals} proposals signed`)
-            .join(' · ')}
-          {worstLeak && worstLeak.stalledValue > 0 && ` · Largest stall: ${STAGE_LABEL[worstLeak.stage].toLowerCase()} (${worstLeak.stalled} deals, ${inrC(worstLeak.stalledValue)})`}
-          {` · Signed cash not yet in the bank: ${inrC(col.signedCash - col.receivedPreFest / (1 - st.plan.assumptions.tdsRate))}`}
+            .map((m) => `${m.signed} of ${m.proposals} for ${m.strategy.short.toLowerCase()}`)
+            .join(', ')}`}
+          {worstLeak && worstLeak.stalledValue > 0 ? `; the largest stall is at the ${STAGE_LABEL[worstLeak.stage].toLowerCase()} stage with ${worstLeak.stalled} deals worth ${inrC(worstLeak.stalledValue)}` : ''}
+          {`; and ${inrC(col.signedCash - col.receivedPreFest / (1 - st.plan.assumptions.tdsRate))} of signed cash has not been received.`}
         </div>
       </div>
 
       <div className="grid-2-even" style={{ marginTop: 22 }}>
-        <Section title="What drives the gap" note={<>plan <Prov kind="assumption" /> vs actual <Prov kind="dataset" /> · cash <Prov kind="simulated" /></>}>
+        <Section title="Cash gap by driver" note="The plan uses model assumptions, the actual rates come from the dataset, and the cash figures are simulated.">
           <div className="panel pad">
             <Waterfall plan={v.planCash} actual={v.actualCash} drivers={v.drivers} />
             <div className="tiny muted" style={{ marginTop: 10 }}>
-              Sequential substitution on cash = prospects × conversation × proposal × close × avg deal × realization, in that order; effects sum exactly to the gap. Plan volume is time-phased ({pct(v.elapsed)} of the window elapsed). Hover a row for plan vs actual.
+              Each driver's effect is found by replacing its planned value with the actual value one factor at a time, so the effects add up exactly to the gap, and you can hover over a row to see both values.
             </div>
           </div>
         </Section>
-        <Section title="Signed → cash leakage" note={<>{inrC(col.signedCash)} signed cash <Prov kind="simulated" /></>}>
+        <Section title="Signed cash compared with collected cash" note={`Total signed cash is ${inrC(col.signedCash)}, and collection status comes from the simulated payment ledger.`}>
           <div className="panel pad">
             <SegmentedBar
               total={col.signedCash}
               segments={[
-                { label: 'Received pre-fest (gross)', value: col.receivedPreFest / (1 - st.plan.assumptions.tdsRate), color: '#15803d' },
-                { label: 'Received after opening', value: (col.receivedTotal - col.receivedPreFest) / (1 - st.plan.assumptions.tdsRate), color: '#0f766e' },
-                { label: 'Invoiced, not yet due', value: col.invoicedOpen, color: '#5eead4', dark: true },
-                { label: 'Not yet invoiced', value: col.scheduled, color: '#cbd5e1', dark: true },
-                { label: 'Overdue', value: col.overdue, color: '#b91c1c' },
+                { label: 'Received before the festival', value: col.receivedPreFest / (1 - st.plan.assumptions.tdsRate), color: 'var(--seg-received)' },
+                { label: 'Received after the festival opened', value: (col.receivedTotal - col.receivedPreFest) / (1 - st.plan.assumptions.tdsRate), color: 'var(--seg-after)' },
+                { label: 'Invoiced and not yet due', value: col.invoicedOpen, color: 'var(--seg-open)', dark: true },
+                { label: 'Not yet invoiced', value: col.scheduled, color: 'var(--seg-sched)' },
+                { label: 'Overdue', value: col.overdue, color: 'var(--seg-overdue)' },
               ]}
             />
             <div className="row-wrap small ink2" style={{ marginTop: 14, gap: 18 }}>
               <span>
-                Advance clearance <b className="mono">{pct(col.advanceClearance)}</b> <span className="muted">(scale ≥ {pct(st.plan.thresholds.advanceClearanceScale)})</span>
+                Advance clearance <b className="mono">{pct(col.advanceClearance)}</b> <span className="muted">(the scale threshold is {pct(st.plan.thresholds.advanceClearanceScale)})</span>
               </span>
               <span>
-                Median invoice → cash <b className="mono">{col.medianDaysToCash?.toFixed(1) ?? '—'}d</b>
+                Median days from invoice to payment <b className="mono">{col.medianDaysToCash?.toFixed(1) ?? '—'}</b>
               </span>
               <span>
-                Due after fest <b className="mono">{inrC(col.dueAfterFest)}</b>
+                Due after the festival <b className="mono">{inrC(col.dueAfterFest)}</b>
               </span>
               <span>
                 Voided <b className="mono">{inrC(col.voided)}</b>
@@ -82,8 +82,8 @@ export default function Diagnose() {
       </div>
 
       <Section
-        title="Stage leakage & dwell"
-        note={<>deal stages <Prov kind="dataset" /></>}
+        title="Deal stage progression and waiting time"
+        note="Stage history comes from the dataset."
         right={
           <div className="filters" style={{ margin: 0 }}>
             <select value={f.strategyId ?? ''} onChange={(e) => setF({ strategyId: e.target.value || undefined })} aria-label="Strategy">
@@ -112,12 +112,12 @@ export default function Diagnose() {
                 <tr>
                   <th>Stage</th>
                   <th className="n">Entered</th>
-                  <th>Advanced</th>
-                  <th className="n">Lost here</th>
+                  <th>Moved forward</th>
+                  <th className="n">Lost at this stage</th>
                   <th className="n">Still open</th>
-                  <th className="n">Stalled (&gt;{st.plan.assumptions.stallDays}d)</th>
-                  <th className="n">Mean dwell</th>
-                  <th className="n">Open deals waited</th>
+                  <th className="n">Stalled over {st.plan.assumptions.stallDays} days</th>
+                  <th className="n">Average days in stage</th>
+                  <th className="n">Median wait of open deals</th>
                 </tr>
               </thead>
               <tbody>
@@ -136,8 +136,8 @@ export default function Diagnose() {
                     <td className="n">{l.lost || '—'}</td>
                     <td className="n">{l.stillOpen || '—'}</td>
                     <td className={`n ${l.stalled ? 'bad' : ''}`}>{l.stalled ? `${l.stalled} · ${inrC(l.stalledValue)}` : '—'}</td>
-                    <td className="n">{l.meanDwell === null ? '—' : `${l.meanDwell.toFixed(1)}d`}</td>
-                    <td className={`n ${l.medianOpenDwell && l.meanDwell && l.medianOpenDwell > 3 * l.meanDwell ? 'bad' : ''}`}>{l.medianOpenDwell === null ? '—' : `${l.medianOpenDwell.toFixed(0)}d median`}</td>
+                    <td className="n">{l.meanDwell === null ? '—' : `${l.meanDwell.toFixed(1)} days`}</td>
+                    <td className={`n ${l.medianOpenDwell && l.meanDwell && l.medianOpenDwell > 3 * l.meanDwell ? 'bad' : ''}`}>{l.medianOpenDwell === null ? '—' : `${l.medianOpenDwell.toFixed(0)} days`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -145,13 +145,13 @@ export default function Diagnose() {
           </div>
           <div className="panel pad">
             <div className="small" style={{ fontWeight: 600, marginBottom: 8 }}>
-              Brand engagement ladder <Prov kind="dataset" />
+              Brand engagement by step <Prov kind="dataset" />
             </div>
             {ladder.map((s, i) => (
               <div key={s.key} style={{ display: 'grid', gridTemplateColumns: '96px minmax(0,1fr) 72px', gap: 10, alignItems: 'center', padding: '3px 0' }}>
                 <span className="small ink2">{s.label}</span>
                 <div style={{ height: 12, position: 'relative' }}>
-                  <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(s.count / maxLadder) * 100}%`, background: '#0f766e', opacity: 0.35 + 0.65 * (i / (ladder.length - 1)), borderRadius: '0 3px 3px 0' }} />
+                  <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${(s.count / maxLadder) * 100}%`, background: 'var(--accent)', opacity: 0.35 + 0.65 * (i / (ladder.length - 1)), borderRadius: '0 3px 3px 0' }} />
                 </div>
                 <span className="mono small right">
                   {s.count}
@@ -163,19 +163,19 @@ export default function Diagnose() {
         </div>
       </Section>
 
-      <Section title="Strategies: observed vs assumed" note={<>observed <Prov kind="dataset" /> · model <Prov kind="assumption" /></>}>
+      <Section title="Observed and assumed rates by strategy" note="Observed rates come from the dataset, and model rates are planning assumptions.">
         <div className="table-wrap">
           <table className="t">
             <thead>
               <tr>
                 <th>Strategy</th>
                 <th className="n">Prospects</th>
-                <th className="n">Conv. obs / model</th>
-                <th className="n">Proposal obs / model</th>
-                <th className="n">Close obs / model</th>
-                <th className="n">Avg deal obs / model</th>
-                <th className="n">Cash pre-fest / plan</th>
-                <th>Live verdict</th>
+                <th className="n">Conversation, observed / model</th>
+                <th className="n">Proposal, observed / model</th>
+                <th className="n">Close, observed / model</th>
+                <th className="n">Average deal, observed / model</th>
+                <th className="n">Cash before festival / plan</th>
+                <th>Current verdict</th>
               </tr>
             </thead>
             <tbody>
@@ -192,7 +192,7 @@ export default function Diagnose() {
                   <tr key={m.strategy.id}>
                     <td>
                       <div className="row">
-                        <span className="swatch" style={{ background: m.strategy.color }} />
+                        <span className="swatch" style={{ background: `var(--strat-${m.strategy.id})` }} />
                         <span className="cell-name">
                           {m.strategy.id} {m.strategy.name}
                         </span>
@@ -203,7 +203,7 @@ export default function Diagnose() {
                     <td className="n">{m.strategy.id === 'S3' ? '—' : cmp(o.proposalRate, b.proposalRate, (n) => pct(n))}</td>
                     <td className="n">{m.strategy.id === 'S3' ? '—' : cmp(o.closeRate, b.closeRate, (n) => pct(n))}</td>
                     <td className="n">{m.strategy.id === 'S3' ? '—' : cmp(o.avgDeal, b.avgDeal, (n) => inrC(n))}</td>
-                    <td className="n">{m.strategy.id === 'S3' ? `+${pct(b.collectRate)} pts realization` : `${inrC(m.cashPreFest)} / ${inrC(m.planCash)}`}</td>
+                    <td className="n">{m.strategy.id === 'S3' ? `+${pct(b.collectRate)} points of collection` : `${inrC(m.cashPreFest)} / ${inrC(m.planCash)}`}</td>
                     <td>
                       <VerdictPill v={m.verdict} title={m.reasons.join('\n')} />
                     </td>
@@ -215,7 +215,7 @@ export default function Diagnose() {
         </div>
       </Section>
 
-      <Section title="Stalled deals" note={`open > ${st.plan.assumptions.stallDays} days in stage, by value`}>
+      <Section title="Stalled deals" note={`These open deals have stayed in one stage for more than ${st.plan.assumptions.stallDays} days and are sorted by value.`}>
         {stalled.length ? (
           <div className="table-wrap">
             <table className="t">
@@ -245,7 +245,7 @@ export default function Diagnose() {
                       <td className="small">{o.ownerName}</td>
                       <td className="right">
                         {hasTask ? (
-                          <span className="pill neutral">task open</span>
+                          <span className="pill neutral">Task already open</span>
                         ) : (
                           <button
                             className="btn sm"
@@ -274,7 +274,7 @@ export default function Diagnose() {
             </table>
           </div>
         ) : (
-          <div className="panel pad muted small">No stalled deals in this scope.</div>
+          <div className="panel pad muted small">No open deal in this selection has stayed in one stage for more than {st.plan.assumptions.stallDays} days.</div>
         )}
       </Section>
     </>

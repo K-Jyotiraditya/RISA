@@ -63,7 +63,7 @@ function Deals({ initialCampaign }: { initialCampaign?: string }) {
   return (
     <>
       <div className="filters">
-        <input className="input" placeholder="Search brand or O-id" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} aria-label="Search deals" />
+        <input className="input" placeholder="Search by brand or deal ID" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} aria-label="Search deals" />
         <select value={stage} onChange={(e) => setStage(e.target.value)} aria-label="Stage">
           <option value="">All stages</option>
           <option value="open">Open</option>
@@ -91,7 +91,7 @@ function Deals({ initialCampaign }: { initialCampaign?: string }) {
           ))}
         </select>
         <span className="small muted">
-          {rows.length} deals · edits are recorded as new history versions effective {fmtDate(st.settings.asOf, true)}
+          {rows.length} deals are shown, and each edit is saved as a new history entry dated {fmtDate(st.settings.asOf, true)}.
         </span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setAdding(true)}>
@@ -109,7 +109,7 @@ function Deals({ initialCampaign }: { initialCampaign?: string }) {
               <th className="n">Days</th>
               <th className="n">Value ₹</th>
               <th className="n">Confirmed</th>
-              <th className="n">Exp. pre-fest cash</th>
+              <th className="n">Expected cash before festival</th>
               <th>Invoices</th>
             </tr>
           </thead>
@@ -285,7 +285,7 @@ function NewOpportunity({ onClose }: { onClose: () => void }) {
         </label>
         <div className="field full">
           <span className="muted">
-            Recorded effective {fmtDate(st.settings.asOf, true)} (operating date). A confirmed cash deal gets a 50% advance / 50% balance invoice plan automatically.
+            The opportunity is recorded on {fmtDate(st.settings.asOf, true)}, and a confirmed cash deal automatically gets a 50% advance and 50% balance invoice plan.
           </span>
         </div>
       </div>
@@ -308,11 +308,11 @@ function Collections() {
       <div className="filters">
         {['open', 'overdue', 'invoiced', 'scheduled', 'received', 'void', ''].map((s) => (
           <button key={s} className={`chip ${status === s ? 'on' : ''}`} onClick={() => setStatus(s)}>
-            {s || 'all'} {s && s !== 'open' ? <span className="mono">{counts[s] ?? 0}</span> : null}
+            {s ? s.charAt(0).toUpperCase() + s.slice(1) : 'All'} {s && s !== 'open' ? <span className="mono">{counts[s] ?? 0}</span> : null}
           </button>
         ))}
         <span className="small muted">
-          Collections ledger <Prov kind="simulated" /> · receipts net of {st.plan.assumptions.tdsRate * 100}% TDS · "Mark received" uses the operating date
+          Payments are <Prov kind="simulated" />, received amounts are net of {st.plan.assumptions.tdsRate * 100}% TDS, and Mark received records the payment on the selected date.
         </span>
         <span className="spacer" />
         <button className="btn sm" onClick={() => setAdding(true)}>
@@ -359,7 +359,7 @@ function Collections() {
                         aria-label={`Due date ${t.id}`}
                       />
                     )}
-                    {!t.dueBeforeFest && t.status !== 'received' && t.status !== 'void' && <div className="tiny warn">after fest opens</div>}
+                    {!t.dueBeforeFest && t.status !== 'received' && t.status !== 'void' && <div className="tiny warn">Due after the festival opens</div>}
                   </td>
                   <td>
                     <StatusPill s={t.status} />
@@ -384,7 +384,7 @@ function Collections() {
           </table>
         </div>
       ) : (
-        <Empty>No invoices with this status.</Empty>
+        <Empty>No invoices have this status.</Empty>
       )}
       {adding && <AddInvoice onClose={() => setAdding(false)} />}
     </>
@@ -589,7 +589,7 @@ function Tasks() {
           ))}
         </select>
         <span className="small muted">
-          {tasks.filter((t) => t.status !== 'done' && t.dueAt < op).length} overdue as of {fmtDate(op)} · tasks are execution records <Prov kind="simulated" />
+          {tasks.filter((t) => t.status !== 'done' && t.dueAt < op).length} tasks are past their due date as of {fmtDate(op, true)}.
         </span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setEditing('new')}>
@@ -629,7 +629,7 @@ function Tasks() {
                           </option>
                         ))}
                       </select>
-                      <span className="tiny muted">{t.createdBy !== 'seed' ? `by ${t.createdBy.replace('_', ' ')}` : t.id}</span>
+                      <span className="tiny muted">{t.createdBy === 'copilot' ? 'Created by the analyst' : t.createdBy === 'decision_queue' ? 'Created from the decision queue' : t.createdBy === 'user' ? 'Created by you' : t.id}</span>
                       <span className="spacer" />
                       <button className="btn sm ghost" onClick={() => setEditing(t)}>
                         Edit
@@ -657,7 +657,7 @@ function Campaigns({ highlight }: { highlight?: string }) {
     <>
       <div className="filters">
         <span className="small muted">
-          Campaign records from the dataset; plan fields (strategy, budget, spend, status, target) <Prov kind="simulated" />
+          Campaign names and owners come from the dataset, while strategy, budget, spend, status and targets are <Prov kind="simulated" /> planning fields.
         </span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setAdding(true)}>
@@ -800,7 +800,7 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
           <input className="input num" type="number" value={f.budget} onChange={(e) => setF({ ...f, budget: Number(e.target.value) })} />
         </label>
         <label className="field">
-          <span>Pre-fest cash target ₹</span>
+          <span>Cash target before the festival (₹)</span>
           <input className="input num" type="number" value={f.cashTarget} onChange={(e) => setF({ ...f, cashTarget: Number(e.target.value) })} />
         </label>
         <label className="field">
@@ -822,14 +822,14 @@ function NewCampaign({ onClose }: { onClose: () => void }) {
 
 function Log() {
   const st = useAppState();
-  if (!st.audit.length) return <Empty>No changes yet. Every edit (yours, the decision queue's or the analyst's after confirmation) is logged here.</Empty>;
+  if (!st.audit.length) return <Empty>No changes have been made yet, and every edit from you, the decision queue or the analyst will be listed here.</Empty>;
   return (
     <div className="table-wrap">
       <table className="t">
         <thead>
           <tr>
-            <th>When (wall clock)</th>
-            <th>By</th>
+            <th>Time</th>
+            <th>Made by</th>
             <th>Action</th>
             <th>Change</th>
           </tr>
@@ -839,7 +839,7 @@ function Log() {
             <tr key={a.id}>
               <td className="small mono nowrap">{a.at.replace('T', ' ').slice(0, 19)}</td>
               <td>
-                <span className={`pill ${a.actor === 'copilot' ? 'accent' : a.actor === 'decision_queue' ? 'warn' : 'neutral'}`}>{a.actor.replace('_', ' ')}</span>
+                <span className={`pill ${a.actor === 'copilot' ? 'accent' : a.actor === 'decision_queue' ? 'warn' : 'neutral'}`}>{a.actor === 'copilot' ? 'Analyst' : a.actor === 'decision_queue' ? 'Decision queue' : a.actor === 'user' ? 'You' : 'System'}</span>
               </td>
               <td className="small mono">{a.action}</td>
               <td className="small">{a.summary}</td>
