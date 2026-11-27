@@ -38,14 +38,6 @@ function liveContext(view: string, outcomes: string[]): string {
   return parts.filter(Boolean).join('; ');
 }
 
-const SUGGESTIONS = [
-  'Where do we stand against the cash target?',
-  'Why are we behind plan?',
-  'Which campaigns should we stop, and where should the budget go?',
-  'Show overdue invoices',
-  'What if we move ₹30K from cold outbound to the warm network?',
-  'What did Beardo say on their last call?',
-];
 
 // ---- minimal markdown: paragraphs, bullets, numbered lists, tables, **bold**, _em_, `code`
 function inline(s: string, key: string): ReactNode[] {
@@ -149,15 +141,17 @@ export function Markdown({ text }: { text: string }) {
   return <>{blocks}</>;
 }
 
-function Evidence({ calls }: { calls: ToolCall[] }) {
+function Evidence({ calls, via }: { calls: ToolCall[]; via?: string }) {
   if (!calls.length) return null;
   const prov = [...new Set(calls.flatMap((c) => c.result.provenance))];
   return (
     <details className="cp-evidence">
       <summary>
-        Data used: {calls.length} tool call{calls.length === 1 ? '' : 's'} ({prov.join(', ') || 'derived'})
+        Sources ({calls.length})
       </summary>
       <ul>
+        {via && <li>Model: {via.split(' · ')[1]}</li>}
+        <li>Data types: {prov.join(', ') || 'derived'}</li>
         {calls.map((c, i) => (
           <li key={i}>
             <code>
@@ -296,12 +290,6 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
     <aside className="copilot" aria-label="Growth analyst">
       <div className="cp-head">
         <span className="cp-title">Analyst</span>
-        <span
-          className={`cp-mode ${status?.configured ? 'live' : ''}`}
-          title={status?.configured ? `Free models are tried in this order: ${status.route?.join(', ')}.` : 'No model key is set on the server, so answers come from the rule-based fallback.'}
-        >
-          {status === null ? 'Checking model' : status.configured ? (lastModel ? `Model: ${lastModel.split('/').pop()?.replace(':free', '')}` : `${status.route?.length} free models`) : 'No model key'}
-        </span>
         <span className="tiny muted">as of {fmtDate(st.settings.asOf)}</span>
         <span className="spacer" />
         <button className="btn ghost sm" onClick={() => setSettings((s) => !s)} aria-expanded={settings} title="Show the model order">
@@ -316,7 +304,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
           {status?.configured ? (
             <>
               <div className="muted" style={{ marginBottom: 4 }}>
-                Models are tried in this order, and a model that is rate-limited or failing is skipped.
+                Model order
               </div>
               <ol style={{ margin: '0 0 6px', paddingLeft: 18 }} className="mono tiny">
                 {status.route?.map((r) => (
@@ -326,7 +314,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
             </>
           ) : (
             <div className="muted" style={{ marginBottom: 6 }}>
-              No LLM key is set on the server. Add OPENROUTER_API_KEY, GEMINI_API_KEY or GROQ_API_KEY to <code>.env</code> (local) or the hosting project's environment variables, then reload. Keys stay on the server and are never sent to this page.
+              Set OPENROUTER_API_KEY, GEMINI_API_KEY or GROQ_API_KEY in the server environment to enable the model.
             </div>
           )}
           <div className="row" style={{ marginTop: 8 }}>
@@ -345,20 +333,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
         </div>
       )}
       <div className="cp-body" ref={body}>
-        {!msgs.length && (
-          <div>
-            <p className="small ink2" style={{ marginTop: 0 }}>
-              Ask a question and a language model will answer it from the data in this app as of the selected date, label each figure as dataset, simulated or assumption, say when the data cannot answer, and prepare any change for you to confirm.
-            </p>
-            <div className="cp-suggest">
-              {SUGGESTIONS.map((s) => (
-                <button key={s} onClick={() => send(s)}>
-                  {s}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {!status?.configured && status !== null && !msgs.length && <p className="small muted">No model key is configured on the server, so answers use the rule-based fallback.</p>}
         {msgs.map((m) =>
           m.role === 'user' ? (
             <div className="cp-msg" key={m.id}>
@@ -371,8 +346,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
               {m.pendingIds?.map((id) => (
                 <ActionCard key={id} id={id} onDone={onActionDone} />
               ))}
-              {m.calls && <Evidence calls={m.calls} />}
-              {m.via && <div className="tiny muted" style={{ marginTop: 4 }}>Answered by {m.via.split(' · ')[1]} through {m.via.split(' · ')[0] === 'openrouter' ? 'OpenRouter' : m.via.split(' · ')[0] === 'groq' ? 'Groq' : 'Gemini'}.</div>}
+              {m.calls && <Evidence calls={m.calls} via={m.via} />}
               {m.attempts && m.attempts.length > 0 && (
                 <details className="cp-evidence">
                   <summary>{m.mode === 'llm' ? `Models skipped (${m.attempts.length})` : `Model attempts (${m.attempts.length})`}</summary>
@@ -408,11 +382,10 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
               send();
             }
           }}
-          placeholder="Ask a question about cash, campaigns, deals or invoices, or ask for a task to be created."
+          placeholder="Ask a question"
           aria-label="Ask the analyst"
         />
         <div className="row" style={{ marginTop: 6 }}>
-          <span className="tiny muted">Press Enter to send, and note that no change is made until you confirm it.</span>
           <span className="spacer" />
           <button className="btn sm primary" onClick={() => send()} disabled={busy || !input.trim()}>
             Send

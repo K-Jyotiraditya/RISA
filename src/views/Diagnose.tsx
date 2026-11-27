@@ -28,30 +28,19 @@ export default function Diagnose() {
 
   return (
     <>
-      <div className="panel pad" style={{ borderLeft: '3px solid var(--bad)' }}>
+      <div className="headline">
         <div style={{ fontSize: 15, fontWeight: 600 }}>
           Cash collected before the festival is {inrC(Math.abs(gap))} {gap < 0 ? 'behind' : 'ahead of'} the plan to date, and the two largest causes are {worst[0].label.toLowerCase()} ({inrC(worst[0].effect)}) and {worst[1].label.toLowerCase()} ({inrC(worst[1].effect)}).
-        </div>
-        <div className="small ink2" style={{ marginTop: 6 }}>
-          {`Signed proposals by strategy are ${sms
-            .filter((m) => m.proposals > 0)
-            .map((m) => `${m.signed} of ${m.proposals} for ${m.strategy.short.toLowerCase()}`)
-            .join(', ')}`}
-          {worstLeak && worstLeak.stalledValue > 0 ? `; the largest stall is at the ${STAGE_LABEL[worstLeak.stage].toLowerCase()} stage with ${worstLeak.stalled} deals worth ${inrC(worstLeak.stalledValue)}` : ''}
-          {`; and ${inrC(col.signedCash - col.receivedPreFest / (1 - st.plan.assumptions.tdsRate))} of signed cash has not been received.`}
         </div>
       </div>
 
       <div className="grid-2-even" style={{ marginTop: 22 }}>
-        <Section title="Cash gap by driver" note="The plan uses model assumptions, the actual rates come from the dataset, and the cash figures are simulated.">
+        <Section title="Cash gap by driver">
           <div className="panel pad">
             <Waterfall plan={v.planCash} actual={v.actualCash} drivers={v.drivers} />
-            <div className="tiny muted" style={{ marginTop: 10 }}>
-              Each driver's effect is found by replacing its planned value with the actual value one factor at a time, so the effects add up exactly to the gap, and you can hover over a row to see both values.
-            </div>
           </div>
         </Section>
-        <Section title="Signed cash compared with collected cash" note={`Total signed cash is ${inrC(col.signedCash)}, and collection status comes from the simulated payment ledger.`}>
+        <Section title="Signed cash compared with collected cash">
           <div className="panel pad">
             <SegmentedBar
               total={col.signedCash}
@@ -83,7 +72,6 @@ export default function Diagnose() {
 
       <Section
         title="Deal stage progression and waiting time"
-        note="Stage history comes from the dataset."
         right={
           <div className="filters" style={{ margin: 0 }}>
             <select value={f.strategyId ?? ''} onChange={(e) => setF({ strategyId: e.target.value || undefined })} aria-label="Strategy">
@@ -163,7 +151,7 @@ export default function Diagnose() {
         </div>
       </Section>
 
-      <Section title="Observed and assumed rates by strategy" note="Observed rates come from the dataset, and model rates are planning assumptions.">
+      <Section title="Observed and assumed rates by strategy">
         <div className="table-wrap">
           <table className="t">
             <thead>
@@ -215,7 +203,7 @@ export default function Diagnose() {
         </div>
       </Section>
 
-      <Section title="Stalled deals" note={`These open deals have stayed in one stage for more than ${st.plan.assumptions.stallDays} days and are sorted by value.`}>
+      <Section title="Stalled deals">
         {stalled.length ? (
           <div className="table-wrap">
             <table className="t">

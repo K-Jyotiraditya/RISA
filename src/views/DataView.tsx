@@ -37,7 +37,7 @@ export default function DataView() {
   return (
     <>
       <div className="grid-2">
-        <Section title="Original data compared with current data" note={`Figures are calculated as of ${st.settings.asOf}.`}>
+        <Section title="Original data compared with current data">
           <div className="table-wrap">
             <table className="t">
               <thead>
@@ -96,12 +96,10 @@ export default function DataView() {
               Reset to original data
             </button>
           </div>
-          <div className="small muted" style={{ marginTop: 8 }}>
-            The original data is rebuilt from the workbook on every load, and the current data is {store.persisted ? 'saved in this browser' : 'not being saved because browser storage is blocked'} with {st.audit.length} logged change{st.audit.length === 1 ? '' : 's'}.
-          </div>
+          {!store.persisted && <div className="small bad" style={{ marginTop: 8 }}>Browser storage is blocked, so changes will be lost when the page is closed.</div>}
         </Section>
 
-        <Section title="Data quality" note="These checks run before any figure is calculated.">
+        <Section title="Data quality">
           <div className="panel pad small">
             <div className="stack" style={{ gap: 8 }}>
               <div>
@@ -120,72 +118,6 @@ export default function DataView() {
         </Section>
       </div>
 
-      <Section title="Data layers">
-        <div className="table-wrap">
-          <table className="t">
-            <thead>
-              <tr>
-                <th>Layer</th>
-                <th>Contents</th>
-                <th className="n">Rows</th>
-                <th>Use</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <Prov kind="dataset" /> Sponsor dataset
-                </td>
-                <td className="small">brands, contacts, campaigns (6), interactions, qualification history, opportunities, stage history, targets, activations</td>
-                <td className="n small">
-                  {src.brands.length} / {src.contacts.length} / {src.interactions.length} / {src.qualification.length} / {src.opportunities.length} / {src.opportunity_history.length}
-                </td>
-                <td className="small">Every funnel count, stage, confirmed value and dataset target</td>
-              </tr>
-              <tr>
-                <td>
-                  <Prov kind="simulated" /> Collections ledger
-                </td>
-                <td className="small">Advance / balance invoices for confirmed cash deals, due dates, receipts net of TDS</td>
-                <td className="n small">{st.plan.tranches.length}</td>
-                <td className="small">Cash collected, receivables, overdue, realization. The dataset states confirmed value is not proof of bank receipt.</td>
-              </tr>
-              <tr>
-                <td>
-                  <Prov kind="simulated" /> Budgets & plan
-                </td>
-                <td className="small">Campaign budgets, committed spend (accrues pro-rata), hours, status, priority, two planned campaigns (SC07, SC08), seeded tasks</td>
-                <td className="n small">{st.plan.campaignPlans.length} plans · {st.plan.tasks.length} tasks</td>
-                <td className="small">Spend, ROI, remaining budget, execution</td>
-              </tr>
-              <tr>
-                <td>
-                  <Prov kind="assumption" /> Model & rules
-                </td>
-                <td className="small">Strategy funnel parameters, cash targets, stage probabilities, Scale/Iterate/Stop thresholds, TDS 2%, payment terms</td>
-                <td className="n small">5 strategies</td>
-                <td className="small">Targets, projections, verdicts, simulator (editable in Decide)</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </Section>
-
-      <Section title="Source notes" note="These notes come from the Read me sheet in the workbook.">
-        <div className="panel pad small ink2">
-          {[
-            'CampusFest is a fictional two-day event (12–13 Apr 2025); records cover 15 Jan–20 Apr 2025; brands, contacts and outreach are synthetic.',
-            'Each selected date means the end of that day in Asia/Kolkata. A later response or partner outcome must not leak into earlier snapshots.',
-            'Identical rows with the same stable ID are import retries and are de-duplicated.',
-            'Campaign association is observational; a positive reply alone does not establish qualification or a confirmed partnership.',
-            'Any partnership value is a reported amount in INR and is not proof of bank receipt.',
-          ].map((t) => (
-            <div key={t} style={{ marginBottom: 6 }}>
-              · {t}
-            </div>
-          ))}
-        </div>
-      </Section>
     </>
   );
 }

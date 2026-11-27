@@ -104,9 +104,6 @@ export function SummaryBar() {
           sub={`${k.overdueCount} invoice${k.overdueCount === 1 ? '' : 's'} past the due date`}
         />
       </div>
-      <p className="legend-note">
-        Each figure is labelled as <Prov kind="dataset" /> when it is recorded in the provided data, <Prov kind="simulated" /> when it is generated because the data has no payments or spend, and <Prov kind="assumption" /> or <Prov kind="derived" /> when it depends on a planning input you can edit.
-      </p>
     </section>
   );
 }

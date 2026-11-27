@@ -212,7 +212,7 @@ The **decision queue** turns every crossing into a card with evidence, a recomme
 ## 7. The product
 
 ### 7.1 Workspaces
-The interface uses a dark slate theme by default, with a light theme available from the button at the bottom of the left rail. A slim icon rail switches between workspaces. A summary bar with four cards sits at the top of every workspace: cash collected before the festival (with progress to the base and stretch targets), projected cash before the festival, contracted cash, and overdue invoices. All labels and helper text use plain, literal wording, and every figure is tagged Dataset, Simulated, Assumption or Derived.
+The interface uses a light paper theme by default, with a dark theme available from the button at the bottom of the left rail. Colours come from Sanzo Wada's *A Dictionary of Color Combinations*, combination No. 243: slate (#34454C) for structure and funded items, raw sienna (#BB7125) for the primary series and highlights, olive green (#6B7140) for good states, and ivory buff (#EBD3A2) for fills. A slim icon rail switches between workspaces. A summary bar with four cards sits at the top of every workspace: cash collected before the festival (with progress to the base and stretch targets), projected cash before the festival, contracted cash, and overdue invoices. Screens carry labels and figures only, with no explanatory filler. Every figure is tagged Dataset, Simulated, Assumption or Derived.
 
 - **Measure.** A stats row (weighted pipeline, prospect-to-signed conversion, remaining budget, and the dataset's qualified-brand and confirmed-partnership targets), a cumulative cash chart against the target path, a recent-activity log of dated records (stage changes, new deals, payments) and of edits made in the app, the five-stage funnel (filterable by strategy, campaign and industry), and a campaign table with sortable KPIs and verdicts (select a row for the threshold behind its verdict).
 - **Diagnose.** A computed one-line diagnosis, the variance-driver waterfall, signed → cash leakage, stage leakage and dwell, the brand engagement ladder, observed vs assumed rates per strategy, and stalled deals with one-click follow-up tasks.
@@ -223,7 +223,7 @@ The interface uses a dark slate theme by default, with a light theme available f
   - *Tasks:* board with create, edit, delete and status changes.
   - *Campaigns:* create, edit strategy, owner, status, priority, budget, committed spend and target; delete user-created campaigns.
   - *Change log:* every change, its actor and when.
-- **Strategy · 3 slides.** The deck, rendered from the live model and printable to PDF.
+- **Strategy · 3 slides.** The deck, rendered from the live model and printable to PDF. It follows the format used by strategy consultancies: a section tracker, one full-sentence action title per slide that states the conclusion, numbered exhibits with units, footnotes for every method or assumption, and a source line. Slide 1 holds the target bridge and funnel, slide 2 the initiative matrix, ranking and budget allocation, and slide 3 the decision rules, the 2025 stop-rule replay and the operating rhythm.
 - **Data & baseline.** Baseline vs live KPI comparison, data-quality report (duplicates removed, records excluded by the cutoff), export/import of live state as JSON, and reset to baseline.
 
 ### 7.2 State design (single source of truth)
@@ -301,11 +301,11 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 - **Built with:** Claude Code (Claude Opus 5.5) as the coding agent, directed and reviewed by me.
 - **Runtime:** React 19, TypeScript 5.9, Vite 8, Vitest. No LLM SDK: the router calls the providers' OpenAI-compatible HTTP endpoints with `fetch`. TypeScript is pinned to 5.9 because Vercel's function builder needs the TypeScript compiler API, which TypeScript 7 does not expose.
 - **LLMs (free tiers):** OpenRouter free models, Google Gemini (AI Studio), Groq, whichever keys are configured.
-- **Fonts:** Inter and JetBrains Mono (Google Fonts).
+- **Fonts:** Inter and JetBrains Mono (Google Fonts); Georgia for page headlines and slide titles.
 - **Built from scratch:** all charts (hand-built SVG/HTML: funnel, cash timeline, waterfall, segmented bar, bar list), the analytics engine, state store, mutation layer, copilot tools, offline analyst, slides and print CSS. No UI or chart libraries and no templates.
 - **Data extraction:** `scripts/extract_dataset.py` (pandas, openpyxl).
 - **Slide PDF:** headless Microsoft Edge `--print-to-pdf` (`scripts/export_slides_pdf.mjs`).
-- **Chart palette:** strategy colours were checked with a colour-vision-deficiency validator. Status colours are reserved for status and always come with a text label.
+- **Chart palette:** Wada No. 243, with strategies on a single slate ramp so they stay distinguishable under colour-vision deficiency (checked with a validator). Status colours are reserved for status and always come with a text label.
 - **Sources** for the market facts are linked in section 2. Everything else is either computed from the provided dataset or labelled as simulated or assumption.
 
 ---

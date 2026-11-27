@@ -90,9 +90,7 @@ function Deals({ initialCampaign }: { initialCampaign?: string }) {
             </option>
           ))}
         </select>
-        <span className="small muted">
-          {rows.length} deals are shown, and each edit is saved as a new history entry dated {fmtDate(st.settings.asOf, true)}.
-        </span>
+        <span className="small muted">Edits are dated {fmtDate(st.settings.asOf, true)}.</span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setAdding(true)}>
           New opportunity
@@ -311,9 +309,6 @@ function Collections() {
             {s ? s.charAt(0).toUpperCase() + s.slice(1) : 'All'} {s && s !== 'open' ? <span className="mono">{counts[s] ?? 0}</span> : null}
           </button>
         ))}
-        <span className="small muted">
-          Payments are <Prov kind="simulated" />, received amounts are net of {st.plan.assumptions.tdsRate * 100}% TDS, and Mark received records the payment on the selected date.
-        </span>
         <span className="spacer" />
         <button className="btn sm" onClick={() => setAdding(true)}>
           Add invoice
@@ -330,7 +325,7 @@ function Collections() {
                 <th>Invoiced</th>
                 <th>Due</th>
                 <th>Status</th>
-                <th className="n">Received (net)</th>
+                <th className="n">Received, net of TDS</th>
                 <th>Owner</th>
                 <th />
               </tr>
@@ -588,9 +583,6 @@ function Tasks() {
             </option>
           ))}
         </select>
-        <span className="small muted">
-          {tasks.filter((t) => t.status !== 'done' && t.dueAt < op).length} tasks are past their due date as of {fmtDate(op, true)}.
-        </span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setEditing('new')}>
           New task
@@ -656,9 +648,6 @@ function Campaigns({ highlight }: { highlight?: string }) {
   return (
     <>
       <div className="filters">
-        <span className="small muted">
-          Campaign names and owners come from the dataset, while strategy, budget, spend, status and targets are <Prov kind="simulated" /> planning fields.
-        </span>
         <span className="spacer" />
         <button className="btn sm primary" onClick={() => setAdding(true)}>
           New campaign

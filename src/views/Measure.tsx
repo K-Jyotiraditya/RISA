@@ -102,7 +102,6 @@ export default function Measure() {
         <div className="widget">
           <div className="widget-head">
             <span className="widget-title">Cumulative cash</span>
-            <span className="widget-note">{snap.isPostFest ? 'Shown up to the festival opening.' : `Shown up to ${fmtDate(snap.asOf, true)}.`}</span>
           </div>
           <CashTimeline points={tl} stretchTarget={k.targetStretch} />
         </div>
@@ -136,13 +135,11 @@ export default function Measure() {
             </div>
           </div>
           <FunnelChart stages={stages} compare={baseStages} />
-          <p className="widget-foot">Prospects and conversations count brands, proposals and signed deals count opportunities, and the cash row comes from the simulated payment ledger.</p>
         </div>
       </div>
 
       <Section
         title="Campaign performance"
-        note="Each verdict applies the scale, iterate and stop thresholds that are set in the Decide workspace."
         right={
           <div className="filters" style={{ margin: 0 }}>
             <select value={tf.strategy ?? ''} onChange={(e) => setTf({ ...tf, strategy: e.target.value || undefined })} aria-label="Filter campaigns by strategy">
@@ -278,9 +275,6 @@ export default function Measure() {
               </tr>
             </tbody>
           </table>
-        </div>
-        <div className="tiny muted" style={{ marginTop: 6 }}>
-          Proposal and deal figures come from the dataset, budget, spend, cash and return figures are simulated, targets and verdict thresholds are assumptions, and you can select a row to see the threshold behind its verdict.
         </div>
       </Section>
     </>

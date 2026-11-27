@@ -36,9 +36,9 @@ const PRESETS: { label: string; date: string; title: string }[] = [
 
 function readTheme(): 'dark' | 'light' {
   try {
-    return localStorage.getItem('scc.theme') === 'light' ? 'light' : 'dark';
+    return localStorage.getItem('scc.theme.v2') === 'dark' ? 'dark' : 'light';
   } catch {
-    return 'dark';
+    return 'light';
   }
 }
 
@@ -94,7 +94,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     try {
-      localStorage.setItem('scc.theme', theme);
+      localStorage.setItem('scc.theme.v2', theme);
     } catch {
       /* storage blocked: the theme still applies for this visit */
     }
@@ -141,11 +141,12 @@ export default function App() {
     <Ui.Provider value={{ view, go, params, compare }}>
       <div className={`shell ${copilot ? 'with-copilot' : ''}`}>
         <nav className="rail" aria-label="Workspaces">
-          <div className="brand" title="Sponsorship Command Center for CampusFest, Bengaluru">
-            <div className="brand-mark" aria-label="Sponsorship Command Center">
-              ₹
-            </div>
+          <div className="wordmark">
+            Campus
+            <br />
+            Fest
           </div>
+          
           {NAV.map((n) => (
             <button key={n.id} className={`nav-item ${view === n.id ? 'active' : ''}`} onClick={() => go(n.id)} title={n.title} aria-current={view === n.id ? 'page' : undefined}>
               <Icon d={n.icon} />
@@ -207,10 +208,11 @@ export default function App() {
                 ))}
               </select>
             </div>
-            <span className={`tminus ${!snap.isPostFest && d <= 14 ? 'hot' : ''}`}>{tLabel}</span>
-            <button className={`chip ${compare ? 'on' : ''}`} onClick={() => setCompare((c) => !c)} aria-pressed={compare} title="Show how each figure differs from the original, unedited data.">
-              Compare with baseline
-            </button>
+            <span className="tminus">{tLabel}</span>
+            <label className="compare-toggle" title="Show how each figure differs from the original, unedited data.">
+              <input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} />
+              Compare with original data
+            </label>
             <button className={`btn sm ${copilot ? '' : 'primary'}`} onClick={toggleCopilot} aria-pressed={copilot}>
               {copilot ? 'Hide analyst' : 'Show analyst'}
             </button>

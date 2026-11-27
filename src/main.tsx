@@ -3,11 +3,11 @@ import { createRoot } from 'react-dom/client';
 import './styles.css';
 import App from './App';
 
-// Apply the saved theme before the first render (dark is the default).
+// Apply the saved theme before the first render (light is the default).
 try {
-  document.documentElement.dataset.theme = localStorage.getItem('scc.theme') === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = localStorage.getItem('scc.theme.v2') === 'dark' ? 'dark' : 'light';
 } catch {
-  document.documentElement.dataset.theme = 'dark';
+  document.documentElement.dataset.theme = 'light';
 }
 
 createRoot(document.getElementById('root')!).render(

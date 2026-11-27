@@ -302,9 +302,6 @@ function Simulator() {
           This plan is not executable because {T.budgetUtilization > 1 && T.hoursUtilization > 1 ? 'both the budget and the team hours exceed what is available' : T.budgetUtilization > 1 ? 'the budget exceeds the total available' : 'the team hours exceed the available capacity'}.
         </div>
       )}
-      <div className="tiny muted" style={{ marginTop: 8 }}>
-        Prospects equal the budget divided by the cost per prospect up to each pool's size, every value here is a planning assumption, and the calibrated option uses observed dataset rates wherever there are enough records.
-      </div>
     </div>
   );
 }
@@ -340,9 +337,6 @@ function TargetsAndThresholds() {
           <span>Stretch cash target (₹)</span>
           <input className="input num" type="number" step={50000} value={t.cashStretch} onChange={(e) => setT({ ...t, cashStretch: Number(e.target.value) })} />
         </label>
-        <span className="small muted" style={{ maxWidth: 380 }}>
-          These cash targets come from the strategy model, while the dataset's targets for qualified brands and confirmed partnerships cannot be edited.
-        </span>
       </div>
       <div className="grid-2-even" style={{ gap: '6px 28px' }}>
         {rows.map(([k, label, kind]) => (
@@ -403,12 +397,12 @@ export default function Decide() {
   const ranked = [...model.rows].sort((a, b) => a.rank - b.rank);
   return (
     <>
-      <Section title="Decision queue" note="These items crossed a threshold in the current data, and the thresholds can be edited further down this page.">
+      <Section title="Decision queue">
         <Queue />
       </Section>
 
       <div className="grid-2" style={{ marginTop: 6 }}>
-        <Section title="Strategy ranking" note="Strategies are ranked by risk-adjusted cash per rupee of budget and team time.">
+        <Section title="Strategy ranking">
           <div className="panel pad">
             <BarList
               rows={ranked.map((r) => {
@@ -449,11 +443,11 @@ export default function Decide() {
         </Section>
       </div>
 
-      <Section title="Scenario and budget simulator" note="Every value in this simulator is a planning assumption.">
+      <Section title="Scenario and budget simulator">
         <Simulator />
       </Section>
 
-      <Section title="Targets and thresholds" note="Saved changes update every verdict, alert and analyst answer.">
+      <Section title="Targets and thresholds">
         <TargetsAndThresholds />
       </Section>
     </>
