@@ -1,0 +1,32 @@
+{
+  "name": "sponsorship-command-center",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Sponsorship Growth Command Center - CampusFest Bengaluru (Challenge B: sponsorship cash collected before the festival)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "extract": "python scripts/extract_dataset.py",
+    "slides:pdf": "node scripts/export_slides_pdf.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
