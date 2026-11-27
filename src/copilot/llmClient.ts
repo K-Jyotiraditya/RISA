@@ -28,6 +28,7 @@ export interface LlmTurn {
   model?: string;
   provider?: string;
   rounds: number;
+  skipped: Attempt[]; // models tried and passed over during this turn
 }
 
 export class LlmError extends Error {
@@ -109,23 +110,42 @@ async function post(messages: ChatMsg[], final: boolean) {
 
 const MAX_ROUNDS = 6;
 
+/** Does the reply tell the user a change/preview is ready for confirmation? */
+export function claimsPreparedChange(text: string): boolean {
+  return /\b(preview( card)?|card) (is )?(ready|prepared|created|above|below)|ready for your confirmation|(prepared|created|drafted|queued) (a |the )?(preview|change|task|card)|click confirm|confirm (it )?(on|in) the card/i.test(text);
+}
+
 export async function askLLM(history: ChatMsg[], userText: string, context: string, onProgress?: (s: string) => void): Promise<LlmTurn> {
   const messages: ChatMsg[] = [...history, { role: 'user', content: `[App context: ${context}]\n\n${userText}` }];
   const calls: ToolCall[] = [];
   const pendingIds: string[] = [];
   let model: string | undefined;
   let provider: string | undefined;
+  const skipped: Attempt[] = [];
+  let nudged = false;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const final = round === MAX_ROUNDS - 1;
     onProgress?.(round === 0 ? 'Asking the model…' : `Model is analysing (${calls.length} tool call${calls.length === 1 ? '' : 's'} so far)…`);
     const res = await post(messages, final);
     model = res.model;
     provider = res.provider;
+    skipped.push(...(res.attempts ?? []).filter((a) => a.status !== 'ok'));
     const tc = final ? undefined : res.message.tool_calls?.filter((t) => t?.function?.name);
     messages.push({ role: 'assistant', content: tc?.length ? res.message.content || null : res.message.content ?? '', ...(tc?.length ? { tool_calls: tc } : {}) });
     if (!tc?.length) {
       const text = cleanText(res.message.content);
-      return { text: text || '(The model returned an empty answer.)', calls, pendingIds, model, provider, rounds: round + 1 };
+      // Guard: a reply that claims a change was prepared without calling propose_action
+      // would show the user a card that does not exist. Send the model back once.
+      if (!final && !nudged && claimsPreparedChange(text) && !calls.some((c) => c.name === 'propose_action' && c.result.ok)) {
+        nudged = true;
+        messages.push({
+          role: 'user',
+          content:
+            '[App check] Your reply says a change is prepared, but you did not call propose_action, so no preview card exists. Call propose_action now with the exact parameters, or tell the user plainly that nothing was prepared.',
+        });
+        continue;
+      }
+      return { text: text || '(The model returned an empty answer.)', calls, pendingIds, model, provider, rounds: round + 1, skipped };
     }
     for (const t of tc) {
       let input: Record<string, unknown> = {};
@@ -145,5 +165,5 @@ export async function askLLM(history: ChatMsg[], userText: string, context: stri
       });
     }
   }
-  return { text: '(The model did not finish within the step limit.)', calls, pendingIds, model, provider, rounds: MAX_ROUNDS };
+  return { text: '(The model did not finish within the step limit.)', calls, pendingIds, model, provider, rounds: MAX_ROUNDS, skipped };
 }

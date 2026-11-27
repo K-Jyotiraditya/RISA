@@ -278,7 +278,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
       setHistory((h) => [...h, { role: 'user' as const, content: q }, { role: 'assistant' as const, content: turn.text }].slice(-12));
       setOutcomes([]);
       setLastModel(turn.model ?? null);
-      push({ role: 'assistant', text: turn.text, calls: turn.calls, pendingIds: turn.pendingIds, mode: 'llm', via: `${turn.provider} · ${turn.model}` });
+      push({ role: 'assistant', text: turn.text, calls: turn.calls, pendingIds: turn.pendingIds, mode: 'llm', via: `${turn.provider} · ${turn.model}`, attempts: turn.skipped });
     } catch (e) {
       const attempts = e instanceof LlmError ? e.attempts : [];
       runFallback(q, `The free models could not answer (${e instanceof Error ? e.message : String(e)}). Showing the rule-based fallback instead.`, attempts);
@@ -375,7 +375,7 @@ export function CopilotPanel({ onClose, view }: { onClose: () => void; view: str
               {m.via && <div className="tiny muted" style={{ marginTop: 4 }}>Answered by {m.via}</div>}
               {m.attempts && m.attempts.length > 0 && (
                 <details className="cp-evidence">
-                  <summary>Model attempts · {m.attempts.length}</summary>
+                  <summary>{m.mode === 'llm' ? `Models skipped · ${m.attempts.length}` : `Model attempts · ${m.attempts.length}`}</summary>
                   <ul>
                     {m.attempts.map((a, i) => (
                       <li key={i}>

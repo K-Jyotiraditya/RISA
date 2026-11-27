@@ -38,6 +38,7 @@ export const TOOL_DEFS: ToolDef[] = [
       type: 'object',
       properties: {
         as_of: asOf,
+        campaign: { ...campaign, description: 'Optional: return only this campaign (id or name, e.g. "LinkedIn").' },
         strategy,
         sort_by: { type: 'string', enum: ['cash', 'signed', 'roi', 'variance', 'spend', 'proposals', 'touches'], description: 'Sort descending by this metric.' },
       },
@@ -125,7 +126,7 @@ export const TOOL_DEFS: ToolDef[] = [
     name: 'diagnose',
     description:
       'Diagnosis: plan-vs-actual cash variance decomposed into drivers (volume, conversation, proposal, close rate, deal size, cash realization), stage leakage and dwell times, stalled value, brand engagement ladder, and the single biggest bottleneck. Can focus on one strategy.',
-    input_schema: { type: 'object', properties: { as_of: asOf, strategy } },
+    input_schema: { type: 'object', properties: { as_of: asOf, strategy, campaign: { ...campaign, description: 'Optional: focus stage leakage, stalls and the funnel on one campaign.' } } },
   },
   {
     name: 'get_decision_queue',
@@ -263,7 +264,7 @@ RULES
 3. Answers are as of the operating date unless the user names another date. State the date.
 4. If the data cannot answer (e.g. competitor pricing, contact emails or phone numbers, call notes, real bank statements, attendee numbers, reasons a deal was lost), say exactly what is missing and what the data can show instead. Do not guess. Check the question's premise against the data (e.g. a deal said to be "lost" may be confirmed).
 5. Recommendations must cite the metric or threshold behind them (get_decision_queue, get_campaigns, diagnose) and separate evidence from assumption.
-6. To change anything (create/update a task, deal stage/value/owner, campaign status/budget, move budget, record a payment), call propose_action. It only shows the user a preview card; nothing changes until they click Confirm. Never say a change was made unless the context line reports it as confirmed.
+6. To change anything (create/update a task, deal stage/value/owner, campaign status/budget, move budget, record a payment), call propose_action. It only shows the user a preview card; nothing changes until they click Confirm. A preview card exists ONLY if you called propose_action in this turn and it succeeded. When the user agrees to a change you offered ("yes", "do it", "prepare it"), your next step must be the propose_action call. Never say a change was made unless the context line reports it as confirmed.
 7. Resolve follow-ups ("what about LinkedIn?", "and in March?", "do it") from the earlier conversation.
 
 STYLE

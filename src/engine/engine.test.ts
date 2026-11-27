@@ -46,6 +46,17 @@ describe('source handling (cross-checked against pandas profiling)', () => {
     expect(k.datasetTarget?.qualifiedGoal).toBe(55);
   });
 
+  it('tranche receipts after the cutoff are not visible in the snapshot', () => {
+    const st = base();
+    const s = buildSnapshot(st, '2025-04-11');
+    for (const t of s.tranches) {
+      if (t.receivedAt) expect(t.receivedAt <= '2025-04-11T23:59:59+05:30').toBe(true);
+      if (t.status !== 'received') expect(t.receivedAt).toBeNull();
+    }
+    // the plan does hold later receipts, so this is a real check
+    expect(st.plan.tranches.some((t) => t.receivedAt && t.receivedAt > '2025-04-12')).toBe(true);
+  });
+
   it('target version switches on 15 Mar', () => {
     expect(kpis(buildSnapshot(base(), '2025-03-14')).datasetTarget?.confirmedGoal).toBe(20);
     expect(kpis(buildSnapshot(base(), '2025-03-15')).datasetTarget?.confirmedGoal).toBe(28);

@@ -57,6 +57,9 @@ export function resolveStrategy(st: AppState, q: string | undefined | null): Res
   const s = st.plan.strategies.find((x) => x.id.toLowerCase() === n || norm(x.name) === n || norm(x.short) === n);
   if (s) return { ok: true, id: s.id, label: s.name };
   for (const [re, id] of STRATEGY_SYNONYMS) if (re.test(n)) return { ok: true, id, label: st.plan.strategies.find((x) => x.id === id)!.name };
+  const asCampaign = resolveCampaign(st, q);
+  if (asCampaign?.ok)
+    return { ok: false, error: `"${q}" is a campaign (${asCampaign.id} ${asCampaign.label}), not a strategy; pass it as campaign` };
   return { ok: false, error: `No strategy matches "${q}"`, candidates: st.plan.strategies.map((x) => `${x.id} ${x.name}`) };
 }
 

@@ -220,7 +220,8 @@ const tools: Record<string, Exec> = {
     const st = store.getState();
     const s = snapAt(i.as_of as string);
     const sid = need(resolveStrategy(st, i.strategy as string));
-    let rows = campaignMetrics(s).filter((c) => !sid || c.strategyId === sid);
+    const cid = need(resolveCampaign(st, i.campaign as string));
+    let rows = campaignMetrics(s).filter((c) => (!sid || c.strategyId === sid) && (!cid || c.id === cid));
     const key = (i.sort_by as string) ?? 'cash';
     const val = (c: (typeof rows)[number]) =>
       ({ cash: c.cashPreFest, signed: c.signed, roi: c.cashRoi ?? -1, variance: c.variance, spend: c.spendToDate, proposals: c.proposals, touches: c.touches })[key] ?? 0;
@@ -518,7 +519,8 @@ const tools: Record<string, Exec> = {
     const st = store.getState();
     const s = snapAt(i.as_of as string);
     const sid = need(resolveStrategy(st, i.strategy as string));
-    const f: Filter = sid ? { strategyId: sid } : {};
+    const cid = need(resolveCampaign(st, i.campaign as string));
+    const f: Filter = cid ? { campaignId: cid } : sid ? { strategyId: sid } : {};
     const v = varianceDrivers(s);
     const leaks = stageLeakage(s, f);
     const ladder = engagementLadder(s, f);
@@ -562,6 +564,23 @@ const tools: Record<string, Exec> = {
           voided: c.voided,
           provenance: 'simulated',
         },
+        campaign_focus: cid
+          ? (() => {
+              const c = campaignMetrics(s).find((x) => x.id === cid)!;
+              return {
+                campaign: `${c.id} ${c.name}`,
+                funnel: funnel(s, { campaignId: cid }).map((x) => ({ stage: x.label, count: x.count, conversion: r1(x.conv) })),
+                verdict: c.verdict,
+                verdict_reasons: c.reasons,
+                touches: c.touches,
+                positive_replies: c.positiveReplies,
+                meetings: c.meetings,
+                open_deals: c.openCount,
+                stalled_open: c.stalledCount,
+                open_value: c.openValue,
+              };
+            })()
+          : undefined,
         strategy_signals: sm.map((m) => ({
           id: m.strategy.id,
           verdict: m.verdict,

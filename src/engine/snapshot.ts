@@ -359,6 +359,10 @@ export function buildSnapshot(state: AppState, asOf = state.settings.asOf): Snap
     const dueMs = endOfDayMs(t.dueAt.slice(0, 10));
     tranches.push({
       ...t,
+      // never expose a receipt or void that happens after the cutoff (no leakage)
+      receivedAt: received ? t.receivedAt : null,
+      receivedAmount: received ? t.receivedAmount : null,
+      voidedAt: t.voidedAt && ms(t.voidedAt) <= cutoff ? t.voidedAt : null,
       status,
       preFest: received && ms(t.receivedAt!) < festStart,
       dueBeforeFest: dueMs < festStart,

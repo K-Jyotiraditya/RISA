@@ -86,6 +86,20 @@ describe('free LLM router', () => {
     expect(store.getState().plan.tasks.length).toBe(before + 1);
   });
 
+  it('a reply that claims a preview without calling propose_action is sent back once', async () => {
+    script = [
+      ok({ role: 'assistant', content: 'Preview card is ready for your confirmation.' }), // claims, no tool call
+      (req) => {
+        expect(req.messages[req.messages.length - 1].content).toMatch(/did not call propose_action/);
+        return toolCall('c1', 'propose_action', { action_type: 'update_campaign', params: { campaign: 'SC01', status: 'stop' }, rationale: '0 of 7 signed' });
+      },
+      ok({ role: 'assistant', content: 'Done: the preview card to stop Brand Discovery Email is ready to confirm.' }),
+    ];
+    const turn = await askLLM([], 'yes, prepare it', 'ctx');
+    expect(turn.pendingIds.length).toBe(1);
+    expect(store.getState().plan.campaignPlans.find((p) => p.campaignId === 'SC01')!.status).toBe('active'); // not applied yet
+  });
+
   it('bad tool arguments come back to the model as an error instead of crashing', async () => {
     script = [
       ok({ role: 'assistant', content: null, tool_calls: [{ id: 'c1', type: 'function', function: { name: 'get_overview', arguments: '{oops' } }] }),
