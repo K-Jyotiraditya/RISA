@@ -53,7 +53,7 @@ The deck follows a case-competition format. Each slide opens with a short answer
 | vs Mumbai | Mumbai has bigger FMCG, BFSI and media budgets, but corporate procurement (vendor codes, POs, 30–60 day terms) pushes cash past fest day. For a cash-before-fest metric, velocity beats budget size. | Assumption |
 | TDS | Event sponsorship is treated as an advertising contract under Sec. 194C, with 2% TDS for a non-individual payee ([ClearTax](https://cleartax.in/s/tds-on-advertisement); [Taxscan on ITAT ruling](https://www.taxscan.in/2-tds-u-s-194c-deductible-on-advertisement-charges-itat/128405)). Modelled as 2% withheld from every receipt; verify with the fest's CA. | Sourced + assumption |
 
-**Sponsor archetypes and selection criteria.** Average confirmed value by industry comes from the dataset: Mobility ₹98K, Food & beverage ₹92K, Consumer products ₹90K, Education ₹88K, Media ₹71K. Fintech/payments is added as a new archetype (assumption: no data). A brand is selected only if it can pay a 50% advance within 15 days, has a ticket of at least ₹50K, can be reached through a warm path, and can activate on campus without new infrastructure.
+**Sponsor archetypes and selection criteria.** The average signed cash deal by industry in 2025 comes from the dataset: Mobility ₹111K, Food & beverage ₹98K, Consumer products ₹90K, Education ₹88K, Media ₹83K. Fintech/payments is added as a new archetype (assumption: no data). A brand is selected only if it can pay a 50% advance within 15 days, has a ticket of at least ₹50K, can be reached through a warm path, and can activate on campus without new infrastructure.
 
 ---
 
