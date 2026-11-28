@@ -331,28 +331,54 @@ function PayTimeline({ nodes, width = 518 }: { nodes: { t: string; lines: string
 }
 
 // ---- slide 2 graphics -------------------------------------------------------------------
-function RaceBars({ rows, width = 352 }: { rows: { id: StrategyId; race: number; decision: Decision }[]; width?: number }) {
-  const labelW = 128;
-  const barMax = width - labelW - 44;
-  const max = Math.max(...rows.map((r) => r.race));
-  const rowH = 30.6;
+/** One coin per ₹1 of risk-adjusted cash returned for each ₹1 invested; a partial coin shows the fraction. */
+function CoinChart({ rows, width = 352 }: { rows: { id: StrategyId; rank: number; race: number; decision: Decision }[]; width?: number }) {
+  const labelW = 130;
+  const d = 18;
+  const step = 21;
+  const rowH = 37;
+  const r = d / 2;
   return (
-    <svg width={width} height={rows.length * rowH} role="img" aria-label="Risk-adjusted cash per rupee by initiative">
-      {rows.map((r, i) => {
-        const y = i * rowH;
-        const w = Math.max(3, (r.race / max) * barMax);
+    <svg width={width} height={rows.length * rowH} role="img" aria-label="Risk-adjusted cash returned per rupee invested, by initiative">
+      {rows.map((row, i) => {
+        const cy = i * rowH + rowH / 2;
+        const full = Math.floor(row.race + 1e-9);
+        const part = row.race - full;
+        const coins: number[] = Array.from({ length: full }, () => 1);
+        if (part > 0.02) coins.push(part);
+        const fill = DEC_FILL[row.decision];
+        const ink = row.decision === 'cut' ? C.black : C.white;
         return (
-          <g key={r.id}>
-            <text x={0} y={y + 15} fontSize="10.5" fontWeight={600} fill={C.black}>
-              {i + 1}. {SHORT[r.id]}
+          <g key={row.id}>
+            <rect x={0} y={cy - 9} width={18} height={18} fill={fill} />
+            <text x={9} y={cy + 4} textAnchor="middle" fontSize="10.5" fontWeight={800} fill={ink}>
+              {row.rank}
             </text>
-            {w > 9 ? (
-              <path d={`M${labelW},${y + 4} H${labelW + w - 7.5} A7.5,7.5 0 0 1 ${labelW + w - 7.5},${y + 19} H${labelW} Z`} fill={DEC_FILL[r.decision]} />
-            ) : (
-              <rect x={labelW} y={y + 4} width={w} height={15} fill={DEC_FILL[r.decision]} />
-            )}
-            <text x={labelW + w + 6} y={y + 15.5} fontSize="11" fontWeight={800} fill={C.black}>
-              ₹{r.race.toFixed(1)}
+            <text x={25} y={cy + 4} fontSize="10.5" fontWeight={600} fill={C.black}>
+              {SHORT[row.id]}
+            </text>
+            {coins.map((f, k) => {
+              const cx = labelW + r + k * step;
+              if (f >= 1)
+                return (
+                  <g key={k}>
+                    <circle cx={cx} cy={cy} r={r} fill={fill} />
+                    <circle cx={cx} cy={cy} r={r - 3} fill="none" stroke={ink} strokeOpacity={0.45} strokeWidth={0.8} />
+                    <text x={cx} y={cy + 3.5} textAnchor="middle" fontSize="9.5" fontWeight={800} fill={ink}>
+                      ₹
+                    </text>
+                  </g>
+                );
+              const ang = f * 2 * Math.PI;
+              return (
+                <g key={k}>
+                  <circle cx={cx} cy={cy} r={r} fill={C.white} stroke={fill} strokeWidth={1.4} />
+                  <path d={`M${cx},${cy} L${cx},${cy - r} A${r},${r} 0 ${f > 0.5 ? 1 : 0} 1 ${cx + r * Math.sin(ang)},${cy - r * Math.cos(ang)} Z`} fill={fill} />
+                </g>
+              );
+            })}
+            <text x={labelW + coins.length * step + 4} y={cy + 4} fontSize="12" fontWeight={800} fill={C.black}>
+              ₹{row.race.toFixed(1)}
             </text>
           </g>
         );
@@ -361,29 +387,53 @@ function RaceBars({ rows, width = 352 }: { rows: { id: StrategyId; race: number;
   );
 }
 
-interface Road {
-  id: StrategyId;
+interface Phase {
   from: number;
   to: number;
-  peak?: [number, number];
-  decision: Decision;
-  gates: { w: number; t: string }[];
+  kind: 'test' | 'run';
+}
+interface Road {
+  id: StrategyId;
+  rank: number;
+  phases: Phase[];
+  gates: number[];
+  stop?: number;
 }
 
+/** Weeks before opening: a light test phase, a solid run phase, diamond gates and a cross where a channel stops. */
 function Roadmap({ rows, width = 424 }: { rows: Road[]; width?: number }) {
-  const labelW = 112;
+  const labelW = 120;
   const pr = 8;
-  const rowH = 26;
-  const top = 4;
+  const top = 24;
+  const rowH = 29;
   const x = (w: number) => labelW + ((w + 12) / 12) * (width - labelW - pr);
   const axisY = top + rows.length * rowH + 14;
-  const h = axisY + 4;
+  const h = axisY + 3;
   const ticks = [-12, -10, -8, -6, -4, -2, 0];
+  const legend: { w: number; node: ReactNode; label: string }[] = [
+    { w: 46, node: <rect x={0} y={-5} width={16} height={9} fill={C.siennaT} />, label: 'Test' },
+    { w: 46, node: <rect x={0} y={-5} width={16} height={9} fill={C.slate} />, label: 'Run' },
+    { w: 46, node: <path d="M6,-6 L12,0 L6,6 L0,0 Z" fill={C.white} stroke={C.black} strokeWidth={1.3} />, label: 'Gate' },
+    { w: 50, node: <path d="M1,-4 L9,4 M9,-4 L1,4" stroke={C.black} strokeWidth={2} strokeLinecap="round" />, label: 'Stop' },
+  ];
+  let lx = labelW;
   return (
     <svg width={width} height={h} role="img" aria-label="Execution roadmap in weeks before opening">
+      {legend.map((l) => {
+        const gx = lx;
+        lx += l.w + 10;
+        return (
+          <g key={l.label} transform={`translate(${gx},8)`}>
+            {l.node}
+            <text x={l.label === 'Gate' ? 17 : 21} y={3.5} fontSize="10" fontWeight={600} fill={C.black}>
+              {l.label}
+            </text>
+          </g>
+        );
+      })}
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={top} y2={axisY - 12} stroke={t === 0 ? C.black : C.line} strokeWidth={t === 0 ? 1.4 : 1} />
+          <line x1={x(t)} x2={x(t)} y1={top - 4} y2={axisY - 12} stroke={t === 0 ? C.black : C.line} strokeWidth={t === 0 ? 1.4 : 1} />
           <text x={x(t)} y={axisY} textAnchor={t === 0 ? 'end' : 'middle'} fontSize="9.5" fontWeight={t === 0 ? 700 : 500} fill={C.black}>
             {t === 0 ? 'Open' : `${-t}`}
           </text>
@@ -393,22 +443,35 @@ function Roadmap({ rows, width = 424 }: { rows: Road[]; width?: number }) {
         Weeks out
       </text>
       {rows.map((r, i) => {
-        const cy = top + i * rowH + rowH / 2 + 5;
+        const cy = top + i * rowH + rowH / 2;
+        const start = Math.min(...r.phases.map((p) => p.from));
+        const end = Math.max(...r.phases.map((p) => p.to));
+        const fill = DEC_FILL[r.id === 'S4' ? 'test' : r.id === 'S5' ? 'cut' : 'fund'];
         return (
           <g key={r.id}>
-            <text x={0} y={cy + 3.5} fontSize="10.5" fontWeight={600} fill={C.black}>
+            <defs>
+              <clipPath id={`road-${r.id}`}>
+                <rect x={x(start)} y={cy - 6} width={x(end) - x(start)} height={12} rx={6} />
+              </clipPath>
+            </defs>
+            <rect x={0} y={cy - 9} width={18} height={18} fill={fill} />
+            <text x={9} y={cy + 4} textAnchor="middle" fontSize="10.5" fontWeight={800} fill={r.id === 'S5' ? C.black : C.white}>
+              {r.rank}
+            </text>
+            <text x={25} y={cy + 4} fontSize="10.5" fontWeight={600} fill={C.black}>
               {SHORT[r.id]}
             </text>
-            <rect x={x(r.from)} y={cy - 5} width={x(r.to) - x(r.from)} height={10} rx={5} fill={r.peak ? C.slateT : DEC_FILL[r.decision]} />
-            {r.peak && <rect x={x(r.peak[0])} y={cy - 5} width={x(r.peak[1]) - x(r.peak[0])} height={10} rx={5} fill={DEC_FILL[r.decision]} />}
+            <g clipPath={`url(#road-${r.id})`}>
+              {r.phases.map((p, k) => (
+                <rect key={k} x={x(p.from)} y={cy - 6} width={x(p.to) - x(p.from)} height={12} fill={p.kind === 'test' ? C.siennaT : C.slate} />
+              ))}
+            </g>
             {r.gates.map((g) => (
-              <g key={g.t}>
-                <path d={`M${x(g.w)},${cy - 6} L${x(g.w) + 6},${cy} L${x(g.w)},${cy + 6} L${x(g.w) - 6},${cy} Z`} fill={C.white} stroke={C.black} strokeWidth={1.3} strokeLinejoin="round" />
-                <text x={x(g.w) + 2} y={cy - 9} fontSize="9.5" fontWeight={500} fill={C.black}>
-                  {g.t}
-                </text>
-              </g>
+              <path key={g} d={`M${x(g)},${cy - 7} L${x(g) + 7},${cy} L${x(g)},${cy + 7} L${x(g) - 7},${cy} Z`} fill={C.white} stroke={C.black} strokeWidth={1.3} strokeLinejoin="round" />
             ))}
+            {r.stop != null && (
+              <path d={`M${x(r.stop) - 4},${cy - 4} L${x(r.stop) + 4},${cy + 4} M${x(r.stop) + 4},${cy - 4} L${x(r.stop) - 4},${cy + 4}`} stroke={C.black} strokeWidth={2.2} strokeLinecap="round" />
+            )}
           </g>
         );
       })}
@@ -416,29 +479,58 @@ function Roadmap({ rows, width = 424 }: { rows: Road[]; width?: number }) {
   );
 }
 
-function Donut({ parts, size = 114, center }: { parts: { value: number; color: string }[]; size?: number; center: [string, string] }) {
-  const c = size / 2;
-  const r = c - 9;
-  const total = sum(parts.map((p) => p.value));
-  let a0 = -Math.PI / 2;
+/** Budget and team time as 100% bars; each numbered segment is one initiative, coloured by decision. */
+function Allocation({ rows, width = 324 }: { rows: { label: string; total: string; parts: { key: string; rank?: number; value: number; text: string; decision: Decision | 'spare' }[] }[]; width?: number }) {
+  const barH = 40;
+  const gap = 18;
+  const head = 16;
+  const blockH = head + barH;
+  const fillOf = (d: Decision | 'spare') => (d === 'spare' ? C.white : DEC_FILL[d]);
+  const inkOf = (d: Decision | 'spare') => (d === 'fund' || d === 'test' ? C.white : C.black);
   return (
-    <svg width={size} height={size} role="img" aria-label="Budget split by decision">
-      {parts.map((p, i) => {
-        const a1 = a0 + (p.value / total) * 2 * Math.PI;
-        const gap = 0.035;
-        const s = a0 + gap;
-        const e = a1 - gap;
-        const large = e - s > Math.PI ? 1 : 0;
-        const d = `M${c + r * Math.cos(s)},${c + r * Math.sin(s)} A${r},${r} 0 ${large} 1 ${c + r * Math.cos(e)},${c + r * Math.sin(e)}`;
-        a0 = a1;
-        return <path key={i} d={d} fill="none" stroke={p.color} strokeWidth={16} strokeLinecap="round" />;
+    <svg width={width} height={rows.length * blockH + (rows.length - 1) * gap} role="img" aria-label="Budget and team time by initiative">
+      {rows.map((row, ri) => {
+        const y0 = ri * (blockH + gap);
+        const total = sum(row.parts.map((p) => p.value));
+        let x0 = 0;
+        const n = row.parts.length;
+        return (
+          <g key={row.label}>
+            <text x={0} y={y0 + 10} fontSize="10.5" fontWeight={700} fill={C.black}>
+              {row.label}
+            </text>
+            <text x={width} y={y0 + 10} textAnchor="end" fontSize="10.5" fontWeight={800} fill={C.black}>
+              {row.total}
+            </text>
+            <defs>
+              <clipPath id={`alloc-${ri}`}>
+                <rect x={0} y={y0 + head} width={width} height={barH} rx={10} />
+              </clipPath>
+            </defs>
+            <g clipPath={`url(#alloc-${ri})`}>
+              {row.parts.map((p, k) => {
+                const w = (p.value / total) * width;
+                const x = x0;
+                x0 += w;
+                const cx = x + w / 2;
+                return (
+                  <g key={p.key}>
+                    <rect x={x} y={y0 + head} width={w - (k < n - 1 ? 2 : 0)} height={barH} fill={fillOf(p.decision)} />
+                    {p.rank != null && (
+                      <text x={cx} y={y0 + head + 17} textAnchor="middle" fontSize="11" fontWeight={800} fill={inkOf(p.decision)}>
+                        {p.rank}
+                      </text>
+                    )}
+                    <text x={cx} y={y0 + head + (p.rank != null ? 31 : 24)} textAnchor="middle" fontSize="9.5" fontWeight={p.rank != null ? 500 : 700} fill={inkOf(p.decision)}>
+                      {p.text}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          </g>
+        );
       })}
-      <text x={c} y={c + 2} textAnchor="middle" fontSize="15" fontWeight={800} fill={C.black}>
-        {center[0]}
-      </text>
-      <text x={c} y={c + 15} textAnchor="middle" fontSize="9.5" fill={C.black}>
-        {center[1]}
-      </text>
     </svg>
   );
 }
@@ -679,7 +771,6 @@ export default function Deck({ print = false }: { print?: boolean }) {
   const decision: Record<string, Decision> = { S1: 'fund', S2: 'fund', S3: 'fund', S4: 'test', S5: 'cut' };
   const DECISION_TXT: Record<string, string> = { double_down: 'Double down', scale: 'Scale', must_do: 'Fund', gated_test: 'Test with gate', deprioritize: 'Cut to one sprint' };
   const ranked = [...base.rows].sort((x, y) => x.rank - y.rank);
-  const fundBudget = sum(['S1', 'S2', 'S3'].map((id) => row(base, id).budget));
   const days = (i: number) => ev.f[i]?.avgDays ?? null;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
@@ -768,20 +859,11 @@ export default function Deck({ print = false }: { print?: boolean }) {
   };
 
   const roadmap: Road[] = [
-    { id: 'S1', from: -12, to: -4, decision: 'fund', gates: [{ w: -10, t: 'Test: 8 meetings' }] },
-    { id: 'S2', from: -11, to: -2, decision: 'fund', gates: [{ w: -9, t: 'Test: 10 forms' }] },
-    { id: 'S3', from: -12, to: 0, peak: [-4, 0], decision: 'fund', gates: [{ w: -8, t: `Test: ${pct(th.advanceClearanceScale)} paid on time` }] },
-    {
-      id: 'S4',
-      from: -12,
-      to: -6,
-      decision: 'test',
-      gates: [
-        { w: -8, t: '3 bidders' },
-        { w: -6, t: '1 signed' },
-      ],
-    },
-    { id: 'S5', from: -10, to: -8, decision: 'cut', gates: [{ w: -8, t: 'Stop unless 1 in 15 signs' }] },
+    { id: 'S1', rank: 1, phases: [{ from: -12, to: -10, kind: 'test' }, { from: -10, to: -4, kind: 'run' }], gates: [-10] },
+    { id: 'S2', rank: 2, phases: [{ from: -11, to: -9, kind: 'test' }, { from: -9, to: -2, kind: 'run' }], gates: [-9] },
+    { id: 'S3', rank: 3, phases: [{ from: -12, to: -8, kind: 'test' }, { from: -8, to: 0, kind: 'run' }], gates: [-8] },
+    { id: 'S4', rank: 4, phases: [{ from: -12, to: -8, kind: 'test' }, { from: -8, to: -6, kind: 'run' }], gates: [-8, -6] },
+    { id: 'S5', rank: 5, phases: [{ from: -10, to: -8, kind: 'test' }], gates: [-8], stop: -7 },
   ];
 
   const content = (
@@ -971,47 +1053,31 @@ export default function Deck({ print = false }: { print?: boolean }) {
           </div>
 
           <div className="row" style={{ gridTemplateColumns: '380px 452px 1fr' }}>
-            <Panel title="Ranking: risk-adjusted cash per ₹1">
-              <div className="formula">
-                Score = cash × confidence ÷ (budget + hours × ₹{a.hourCostInr})
-              </div>
-              <RaceBars rows={ranked.map((r) => ({ id: r.id as StrategyId, race: r.race ?? 0, decision: decision[r.id] }))} />
+            <Panel title="Risk-adjusted cash back for every ₹1">
+              <CoinChart rows={ranked.map((r) => ({ id: r.id as StrategyId, rank: r.rank, race: r.race ?? 0, decision: decision[r.id] }))} />
             </Panel>
             <Panel title="Execution roadmap">
               <Roadmap rows={roadmap} />
-              <Key points={['Every initiative uses the cash desk’s payment terms.']} />
             </Panel>
-            <Panel title={`Budget of ${lakh(a.totalBudget, 2)}`}>
-              <div className="split">
-                <Donut
-                  center={[RL(B.budget, 2), 'allocated']}
-                  parts={[
-                    { value: fundBudget, color: DEC_FILL.fund },
-                    { value: row(base, 'S4').budget, color: DEC_FILL.test },
-                    { value: row(base, 'S5').budget, color: DEC_FILL.cut },
-                    { value: a.totalBudget - B.budget, color: C.white },
-                  ]}
-                />
-                <div className="legend">
-                  <i style={{ background: DEC_FILL.fund }} />
-                  <span>Fund 1–3</span>
-                  <span>{K(fundBudget)}</span>
-                  <i style={{ background: DEC_FILL.test }} />
-                  <span>Test 4</span>
-                  <span>{K(row(base, 'S4').budget)}</span>
-                  <i style={{ background: DEC_FILL.cut }} />
-                  <span>Cut 5</span>
-                  <span>{K(row(base, 'S5').budget)}</span>
-                  <i style={{ background: C.white }} />
-                  <span>Reserve</span>
-                  <span>{K(a.totalBudget - B.budget)}</span>
-                </div>
+            <Panel title="Where the budget and time go">
+              <Allocation
+                rows={[
+                  { label: 'Budget', total: lakh(a.totalBudget, 2), parts: [
+                          ...ranked.map((r) => ({ key: r.id, rank: r.rank, value: r.budget, text: K(r.budget), decision: decision[r.id] })),
+                          { key: 'spare', value: a.totalBudget - B.budget, text: 'Spare', decision: 'spare' as const },
+                        ] },
+                  { label: 'Team time', total: `${a.teamHoursAvailable} hours`, parts: [
+                          ...ranked.map((r) => ({ key: r.id, rank: r.rank, value: r.hours, text: `${Math.round(r.hours)}h`, decision: decision[r.id] })),
+                          { key: 'spare', value: a.teamHoursAvailable - B.hours, text: 'Spare', decision: 'spare' as const },
+                        ] },
+                ]}
+              />
+              <div className="sub">Rejected</div>
+              <div className="chips">
+                <span className="chip x">Barter</span>
+                <span className="chip x">Retainers</span>
+                <span className="chip x">Revenue share</span>
               </div>
-              <div className="sub">Ideas we reject</div>
-              <ul className="pts">
-                <li>Barter brought {lakh(ev.k.contractedInKind)} of goods in 2025 but no cash.</li>
-                <li>Retainers and ticket revenue share pay after opening.</li>
-              </ul>
             </Panel>
           </div>
         </Slide>

@@ -504,39 +504,6 @@ ul.pts li::before {
   align-items: flex-start;
 }
 
-/* formula chip, legends, donut legend */
-.formula {
-  background: #ffffff;
-  border-radius: 10px;
-  padding: 5px 10px;
-  font-size: 10.5px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-.legend {
-  display: grid;
-  grid-template-columns: 10px 1fr auto;
-  gap: 8px 8px;
-  align-items: center;
-  font-size: 10.5px;
-}
-.legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  display: block;
-}
-.legend span:nth-child(3n) {
-  font-weight: 800;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-.split {
-  display: grid;
-  grid-template-columns: 114px 1fr;
-  gap: 14px;
-  align-items: center;
-}
 
 /* control table */
 table.tb.ctl td {
@@ -667,4 +634,16 @@ table.tb.ctl th.st {
 }
 .prog > div:last-child {
   border-radius: 0 12px 12px 0;
+}
+
+/* rejected ideas: chips with a cross */
+.chip.x::before {
+  content: '×';
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
 }
