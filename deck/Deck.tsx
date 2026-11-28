@@ -443,7 +443,7 @@ function Donut({ parts, size = 114, center }: { parts: { value: number; color: s
 function Tornado({ items, base, width = 352 }: { items: { label: string; lo: number; hi: number }[]; base: number; width?: number }) {
   const labelW = 150;
   const valW = 34;
-  const rowH = 21;
+  const rowH = 25;
   const top = 18;
   const span = Math.max(...items.map((i) => Math.max(base - i.lo, i.hi - base))) * 1.02;
   const half = (width - labelW - 2 * valW) / 2;
@@ -491,7 +491,7 @@ interface Lane {
 
 function Replay({ lanes, fest, width = 404 }: { lanes: Lane[]; fest: string; width?: number }) {
   const pad = { l: 104, r: 6, t: 34, b: 17 };
-  const rowH = 24;
+  const rowH = 30;
   const height = pad.t + lanes.length * rowH + pad.b;
   const t0 = ms('2025-01-15');
   const t1 = ms(fest);
@@ -676,8 +676,6 @@ export default function Deck({ print = false }: { print?: boolean }) {
   const DECISION_TXT: Record<string, string> = { double_down: 'Double down', scale: 'Scale', must_do: 'Fund', gated_test: 'Test with gate', deprioritize: 'Cut to one sprint' };
   const ranked = [...base.rows].sort((x, y) => x.rank - y.rank);
   const fundBudget = sum(['S1', 'S2', 'S3'].map((id) => row(base, id).budget));
-  const coldAfter = sum(ev.lanes.map((l) => l.after));
-  const weeks = ev.lanes.map((l) => Math.round((ms('2025-04-12') - ms(l.stop)) / (7 * 86_400_000)));
   const days = (i: number) => ev.f[i]?.avgDays ?? null;
   const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
@@ -788,8 +786,8 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={1}
-          title={`Aim for ${lakh(B.cash)}, stretch to ${lakh(S.cash)}`}
-          sub={`Pre-festival sponsorship cash can rise from ${lakh(ev.k.cashPreFest)} in 2025, because warm channels already convert and collection can start at signature.`}
+          title="Sponsorship Ambition and Funnel Model"
+          sub="A bottom-up funnel model sets a realistic base case and an ambitious stretch target for cash collected before the festival."
           rows="84px 199px 1fr"
         >
           <div className="tiles">
@@ -916,8 +914,8 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={2}
-          title="Back warm channels, gate anchors, cut cold outbound"
-          sub={`We put ${pct(fundBudget / B.budget)} of the ${lakh(B.budget, 2)} budget behind warm introductions, inbound packages and collection, test anchor sponsors behind a hard gate, and keep cold outbound to one sprint.`}
+          title="Strategic Priorities and Resource Allocation"
+          sub="Resources are concentrated on the three proven channels, while anchor sponsorships are gated and cold outbound is limited."
           rows="1fr 233px"
         >
           <div className="cards">
@@ -1019,9 +1017,9 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={3}
-          title="Pre-set rules tell us when to scale, change or stop"
-          sub={`Replayed on 2025 data, the stop rule would have cut all three cold channels ${Math.min(...weeks)} to ${Math.max(...weeks)} weeks before the festival and saved ₹${Math.round(coldAfter / 1000)}K; the command center now checks every rule daily.`}
-          rows="1fr 58px 206px"
+          title="Performance Monitoring and Decision Rules"
+          sub="Leading indicators and pre-agreed thresholds decide when to scale, change or stop each initiative, and are monitored daily."
+          rows="1fr 58px 226px"
         >
           <Panel title="Early signals and decision rules">
             <table className="tb ctl" style={{ tableLayout: 'fixed' }}>

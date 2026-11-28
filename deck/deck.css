@@ -400,7 +400,7 @@ ul.pts li::before {
   grid-row: span 8;
   display: grid;
   grid-template-rows: subgrid;
-  row-gap: 6.5px;
+  row-gap: 9.5px;
   background: #f3eee6;
   border-radius: 12px;
   overflow: hidden;
