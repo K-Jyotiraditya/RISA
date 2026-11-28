@@ -214,7 +214,7 @@ function Funnel({ stages, links, width = 622, height = 152 }: { stages: FStage[]
             <text x={cx} y={18} textAnchor="middle" fontSize="16" fontWeight={800} fill={C.black}>
               {s.base}
             </text>
-            <rect x={g.x} y={g.y} width={bw} height={g.h} rx={4} fill={s.cash ? C.sienna : C.slate} />
+            <rect x={g.x} y={g.y} width={bw} height={g.h} fill={s.cash ? C.sienna : C.slate} />
             <text x={cx} y={yName} textAnchor="middle" fontSize="10.5" fontWeight={700} fill={C.black}>
               {s.label}
             </text>
@@ -272,7 +272,7 @@ function Bridge({ steps, width = 518, height = 152 }: { steps: Step[]; width?: n
       {bars.map((b, i) => (
         <g key={i}>
           {i < bars.length - 1 && <line x1={b.x + bw} x2={bars[i + 1].x} y1={y(b.level)} y2={y(b.level)} stroke={C.slateT} strokeDasharray="2 2" />}
-          <rect x={b.x} y={b.top} width={bw} height={Math.max(2, b.bottom - b.top)} rx={3} fill={b.kind === 'total' ? C.slate : b.kind === 'base' ? C.sienna : C.siennaT} />
+          <rect x={b.x} y={b.top} width={bw} height={Math.max(2, b.bottom - b.top)} fill={b.kind === 'total' ? C.slate : b.kind === 'base' ? C.sienna : C.siennaT} />
           <text x={b.cx} y={b.top - 4} textAnchor="middle" fontSize={b.kind === 'total' ? 11 : 10} fontWeight={b.kind === 'total' ? 800 : 600} fill={C.black}>
             {b.kind === 'total' ? RL(b.value) : `+${L(b.value)}`}
           </text>
@@ -346,7 +346,11 @@ function RaceBars({ rows, width = 352 }: { rows: { id: StrategyId; race: number;
             <text x={0} y={y + 15} fontSize="10.5" fontWeight={600} fill={C.black}>
               {i + 1}. {SHORT[r.id]}
             </text>
-            <rect x={labelW} y={y + 4} width={w} height={15} rx={4} fill={DEC_FILL[r.decision]} />
+            {w > 9 ? (
+              <path d={`M${labelW},${y + 4} H${labelW + w - 7.5} A7.5,7.5 0 0 1 ${labelW + w - 7.5},${y + 19} H${labelW} Z`} fill={DEC_FILL[r.decision]} />
+            ) : (
+              <rect x={labelW} y={y + 4} width={w} height={15} fill={DEC_FILL[r.decision]} />
+            )}
             <text x={labelW + w + 6} y={y + 15.5} fontSize="11" fontWeight={800} fill={C.black}>
               ₹{r.race.toFixed(1)}
             </text>
@@ -465,8 +469,8 @@ function Tornado({ items, base, width = 352 }: { items: { label: string; lo: num
             <text x={0} y={y + 12} fontSize="10" fill={C.black}>
               {it.label}
             </text>
-            <rect x={x(it.lo)} y={y + 2} width={mid - x(it.lo)} height={13} rx={3} fill={C.slateT} />
-            <rect x={mid} y={y + 2} width={x(it.hi) - mid} height={13} rx={3} fill={C.slate} />
+            <rect x={x(it.lo)} y={y + 2} width={mid - x(it.lo)} height={13} fill={C.slateT} />
+            <rect x={mid} y={y + 2} width={x(it.hi) - mid} height={13} fill={C.slate} />
             <text x={x(it.lo) - 4} y={y + 12.5} textAnchor="end" fontSize="9.5" fontWeight={600} fill={C.black}>
               {RL(it.lo)}
             </text>
@@ -499,11 +503,11 @@ function Replay({ lanes, fest, width = 404 }: { lanes: Lane[]; fest: string; wid
   const months = ['2025-02-01', '2025-03-01', '2025-04-01'];
   return (
     <svg width={width} height={height} role="img" aria-label="When the stop rule would have fired for each cold campaign in 2025">
-      <rect x={0} y={1} width={14} height={9} rx={2} fill={C.slateT} />
+      <rect x={0} y={1} width={14} height={9} fill={C.slateT} />
       <text x={19} y={9.5} fontSize="9.5" fill={C.black}>
         Ran before the signal
       </text>
-      <rect x={130} y={1} width={14} height={9} rx={2} fill={C.sienna} />
+      <rect x={130} y={1} width={14} height={9} fill={C.sienna} />
       <text x={149} y={9.5} fontSize="9.5" fill={C.black}>
         Spend after the signal
       </text>
@@ -526,8 +530,8 @@ function Replay({ lanes, fest, width = 404 }: { lanes: Lane[]; fest: string; wid
             <text x={0} y={cy + 3.5} fontSize="10.5" fontWeight={600} fill={C.black}>
               {l.name}
             </text>
-            <rect x={x(l.start)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.start))} height={14} rx={4} fill={C.slateT} />
-            <rect x={x(l.stop)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.stop))} height={14} rx={4} fill={C.sienna} />
+            <rect x={x(l.start)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.start))} height={14} fill={C.slateT} />
+            <rect x={x(l.stop)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.stop))} height={14} fill={C.sienna} />
             <text x={x(l.stop) - 4} y={cy + 3.5} textAnchor="end" fontSize="9" fontWeight={600} fill={C.black}>
               Stop {fmtDate(l.stop)}
             </text>
