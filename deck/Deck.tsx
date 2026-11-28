@@ -53,6 +53,7 @@ function Slide({ n, title, sub, rows, children }: { n: number; title: string; su
             <div className="who">
               <b>Shachi Agarwal</b>
               <span>Roll No. 23HS10061</span>
+              <a href="https://risa-drab.vercel.app">risa-drab.vercel.app</a>
             </div>
           )}
           <img src={logo} alt="RISA" />
