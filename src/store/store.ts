@@ -15,7 +15,7 @@ import { isIsoDate } from '../engine/time';
 // ---------------------------------------------------------------------------
 
 const KEY = 'scc.live-state.v3';
-const CANDIDATE = 'Jyotiraditya Kalepu';
+const CANDIDATE = 'Shachi Agarwal';
 
 type Listener = () => void;
 
@@ -61,6 +61,8 @@ class Store {
         state = null;
       }
     }
+    // A saved state keeps its own copy of the name; unless someone typed one, use the current default.
+    if (state && !state.settings.candidateNameEdited) state = { ...state, settings: { ...state.settings, candidateName: CANDIDATE } };
     this.state = state ?? structuredClone(this.baseline);
   }
 
@@ -129,7 +131,7 @@ class Store {
   }
 
   setCandidate(name: string) {
-    this.commit({ ...this.state, settings: { ...this.state.settings, candidateName: name } });
+    this.commit({ ...this.state, settings: { ...this.state.settings, candidateName: name, candidateNameEdited: true } });
   }
 
   reset() {

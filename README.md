@@ -1,7 +1,7 @@
 # Sponsorship Growth Command Center: CampusFest, Bengaluru
 
 **Challenge B: maximise sponsorship cash collected before the festival.**
-Candidate: Jyotiraditya Kalepu
+Candidate: Shachi Agarwal
 
 | Deliverable | Where |
 |---|---|
