@@ -144,7 +144,7 @@ interface FLink {
   days: number | null;
 }
 
-function Funnel({ stages, links, width = 640, height = 176 }: { stages: FStage[]; links: FLink[]; width?: number; height?: number }) {
+function Funnel({ stages, links, width = 612, height = 176 }: { stages: FStage[]; links: FLink[]; width?: number; height?: number }) {
   const col = width / stages.length;
   const bw = 50;
   const top = 26;
@@ -185,7 +185,7 @@ function Funnel({ stages, links, width = 640, height = 176 }: { stages: FStage[]
         const cx = g.x + bw / 2;
         return (
           <g key={s.label}>
-            <text x={cx} y={17} textAnchor="middle" fontSize="16" fontFamily="Georgia, serif" fill={s.cash ? C.siennaDark : C.ink}>
+            <text x={cx} y={17} textAnchor="middle" fontSize="15" fontWeight={500} fontFamily="Montserrat, Arial, sans-serif" fill={s.cash ? C.siennaDark : C.ink}>
               {s.value}
             </text>
             <rect x={g.x} y={g.y} width={bw} height={g.h} fill={s.cash ? C.sienna : C.slate} />
@@ -226,7 +226,7 @@ function wrapWords(t: string, max = 10): string[] {
   return lines;
 }
 
-function Bridge({ steps, width = 538, height = 192 }: { steps: Step[]; width?: number; height?: number }) {
+function Bridge({ steps, width = 566, height = 192 }: { steps: Step[]; width?: number; height?: number }) {
   const pad = { l: 4, r: 4, t: 16, b: 50 };
   const max = Math.max(...steps.filter((s) => s.kind === 'total').map((s) => s.value)) * 1.06;
   const slot = (width - pad.l - pad.r) / steps.length;
@@ -256,7 +256,7 @@ function Bridge({ steps, width = 538, height = 192 }: { steps: Step[]; width?: n
             {b.kind === 'total' ? L(b.value) : `+${L(b.value)}`}
           </text>
           {wrapWords(b.label, 8).map((ln, k) => (
-            <text key={k} x={b.cx} y={y0 + 11 + k * 10} textAnchor="middle" fontSize="8.4" fontWeight={b.kind === 'total' ? 700 : 400} fill={b.kind === 'total' ? C.ink : C.ink2}>
+            <text key={k} x={b.cx} y={y0 + 11 + k * 10} textAnchor="middle" fontSize="7.8" fontWeight={b.kind === 'total' ? 700 : 400} fill={b.kind === 'total' ? C.ink : C.ink2}>
               {ln}
             </text>
           ))}
@@ -281,7 +281,7 @@ function Bridge({ steps, width = 538, height = 192 }: { steps: Step[]; width?: n
   );
 }
 
-function PayTimeline({ nodes, width = 538 }: { nodes: { t: string; lines: string[]; hot?: boolean }[]; width?: number }) {
+function PayTimeline({ nodes, width = 566 }: { nodes: { t: string; lines: string[]; hot?: boolean }[]; width?: number }) {
   const x0 = 44;
   const x1 = width - 44;
   const step = (x1 - x0) / (nodes.length - 1);
@@ -312,8 +312,8 @@ function PayTimeline({ nodes, width = 538 }: { nodes: { t: string; lines: string
 
 // ---- slide 2 graphics -------------------------------------------------------------------
 function RaceBars({ rows, width = 372 }: { rows: { id: StrategyId; race: number; formula: string; decision: Decision }[]; width?: number }) {
-  const labelW = 106;
-  const barMax = 104;
+  const labelW = 112;
+  const barMax = 98;
   const max = Math.max(...rows.map((r) => r.race));
   const rowH = 21;
   return (
@@ -323,7 +323,7 @@ function RaceBars({ rows, width = 372 }: { rows: { id: StrategyId; race: number;
         const w = Math.max(2, (r.race / max) * barMax);
         return (
           <g key={r.id}>
-            <text x={0} y={y + 10} fontSize="9.4" fontWeight={700} fill={C.ink}>
+            <text x={0} y={y + 10} fontSize="8.8" fontWeight={700} fill={C.ink}>
               {i + 1}. {SHORT[r.id]}
             </text>
             <rect x={labelW} y={y + 1} width={w} height={12} fill={DEC_FILL[r.decision]} />
@@ -371,7 +371,7 @@ function Roadmap({ rows, width = 456 }: { rows: Road[]; width?: number }) {
         const cy = top + i * rowH + rowH / 2 + 5;
         return (
           <g key={r.id}>
-            <text x={0} y={cy + 3.5} fontSize="9.4" fontWeight={700} fill={C.ink}>
+            <text x={0} y={cy + 3.5} fontSize="8.8" fontWeight={700} fill={C.ink}>
               {SHORT[r.id]}
             </text>
             <rect x={x(r.from)} y={cy - 5} width={x(r.to) - x(r.from)} height={10} fill={r.peak ? C.slate2 : DEC_FILL[r.decision]} />
@@ -410,7 +410,7 @@ function Donut({ parts, size = 104, center }: { parts: { value: number; color: s
         const a = -Math.PI / 2 + (sum(parts.slice(0, i).map((p) => p.value)) / total) * 2 * Math.PI;
         return <line key={`s${i}`} x1={c + (r - 9) * Math.cos(a)} y1={c + (r - 9) * Math.sin(a)} x2={c + (r + 9) * Math.cos(a)} y2={c + (r + 9) * Math.sin(a)} stroke="#fff" strokeWidth={2} />;
       })}
-      <text x={c} y={c + 1} textAnchor="middle" fontSize="15" fontFamily="Georgia, serif" fill={C.ink}>
+      <text x={c} y={c + 1} textAnchor="middle" fontSize="14" fontWeight={500} fontFamily="Montserrat, Arial, sans-serif" fill={C.ink}>
         {center[0]}
       </text>
       <text x={c} y={c + 13} textAnchor="middle" fontSize="8.4" fill={C.muted}>
@@ -440,7 +440,7 @@ function Tornado({ items, base, width = 372 }: { items: { label: string; lo: num
         const y = top + i * rowH;
         return (
           <g key={it.label}>
-            <text x={0} y={y + 11} fontSize="9.2" fill={C.ink}>
+            <text x={0} y={y + 11} fontSize="8.6" fill={C.ink}>
               {it.label}
             </text>
             <rect x={x(it.lo)} y={y + 2} width={mid - x(it.lo)} height={12} fill={C.slate3} />
@@ -468,7 +468,7 @@ interface Lane {
 }
 
 function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; width?: number }) {
-  const pad = { l: 94, r: 8, t: 24, b: 20 };
+  const pad = { l: 108, r: 8, t: 24, b: 20 };
   const rowH = 36;
   const height = pad.t + lanes.length * rowH + pad.b;
   const t0 = ms('2025-01-15');
@@ -493,7 +493,7 @@ function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; wid
         const cy = pad.t + rowH * i + rowH / 2 + 4;
         return (
           <g key={l.name}>
-            <text x={pad.l - 8} y={cy + 3.5} textAnchor="end" fontSize="9.4" fontWeight={700} fill={C.ink}>
+            <text x={pad.l - 8} y={cy + 3.5} textAnchor="end" fontSize="8.8" fontWeight={700} fill={C.ink}>
               {l.name}
             </text>
             <rect x={x(l.start)} y={cy - 6} width={Math.max(0, x(l.stop) - x(l.start))} height={12} fill={C.slate3} />
@@ -793,7 +793,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
             ))}
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '640px 538px' }}>
+          <div className="cc-row" style={{ gridTemplateColumns: '612px 566px' }}>
             <Mod title="Sponsorship funnel model" unit="Base case; 2025 and stretch beneath each stage">
               <Funnel
                 stages={[
@@ -824,16 +824,16 @@ export default function Strategy({ print = false }: { print?: boolean }) {
             </Mod>
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '640px 538px' }}>
+          <div className="cc-row" style={{ gridTemplateColumns: '612px 566px' }}>
             <Mod title="Who we will sell to, and why they pay" unit="2025 results by industry; fit is our assessment³">
               <table className="cc-table tight" style={{ tableLayout: 'fixed' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 326 }}>Segment and what they want</th>
+                    <th style={{ width: 318 }}>Segment and what they want</th>
                     <th className="n" style={{ width: 50 }}>Brands</th>
                     <th className="n" style={{ width: 46 }}>Signed</th>
                     <th className="n" style={{ width: 54 }}>Avg deal</th>
-                    <th className="n" style={{ width: 64 }}>Days to sign</th>
+                    <th className="n" style={{ width: 54, whiteSpace: 'normal' }}>Days to sign</th>
                     <th className="c" style={{ width: 30 }}>Fit</th>
                     <th>Priority</th>
                   </tr>

@@ -301,7 +301,7 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" â†
 - **Built with:** Claude Code (Claude Opus 5.5) as the coding agent, directed and reviewed by me.
 - **Runtime:** React 19, TypeScript 5.9, Vite 8, Vitest. No LLM SDK: the router calls the providers' OpenAI-compatible HTTP endpoints with `fetch`. TypeScript is pinned to 5.9 because Vercel's function builder needs the TypeScript compiler API, which TypeScript 7 does not expose.
 - **LLMs (free tiers):** OpenRouter free models, Google Gemini (AI Studio), Groq, whichever keys are configured.
-- **Fonts:** Inter and JetBrains Mono (Google Fonts); Georgia for page headlines and slide titles.
+- **Fonts:** Montserrat for the app and the slides, and JetBrains Mono for code (Google Fonts).
 - **Built from scratch:** all charts (hand-built SVG/HTML: funnel, cash timeline, waterfall, segmented bar, bar list), the analytics engine, state store, mutation layer, copilot tools, offline analyst, slides and print CSS. No UI or chart libraries and no templates.
 - **Data extraction:** `scripts/extract_dataset.py` (pandas, openpyxl).
 - **Slide PDF:** headless Microsoft Edge `--print-to-pdf` (`scripts/export_slides_pdf.mjs`).

@@ -64,10 +64,10 @@
   --strat-S3: #6c7f85;
   --strat-S4: #8a9ba0;
   --strat-S5: #a8b5b9;
-  --font: 'Inter', 'Helvetica Neue', Arial, sans-serif;
-  --mono: 'Inter', 'Helvetica Neue', Arial, sans-serif; /* numbers: tabular figures */
+  --font: 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
+  --mono: 'Montserrat', 'Helvetica Neue', Arial, sans-serif; /* numbers: tabular figures */
   --code: 'JetBrains Mono', ui-monospace, Consolas, monospace;
-  --serif: Georgia, 'Times New Roman', serif;
+  --display: 'Montserrat', 'Helvetica Neue', Arial, sans-serif;
   --radius: 3px;
   --rail: 76px;
   --copilot: 408px;
@@ -1497,7 +1497,7 @@ table.t tr.expanded td {
   }
 }
 
-/* numbers use Inter with tabular figures so columns align */
+/* numbers use Montserrat with tabular figures so columns align */
 .mono,
 .num,
 td.n,
@@ -1774,7 +1774,7 @@ body {
   font-feature-settings: 'cv11', 'ss01';
 }
 .page-title {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 400;
   font-size: 19px;
   letter-spacing: 0;
@@ -1830,7 +1830,7 @@ body {
   accent-color: var(--accent-strong);
 }
 .wordmark {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-size: 12px;
   line-height: 1.15;
   color: var(--ink);
@@ -1857,7 +1857,7 @@ body {
 }
 /* analyst: plain question / answer transcript, no chat bubbles */
 .cp-head .cp-title {
-  font-family: var(--serif);
+  font-family: var(--display);
   font-weight: 400;
   font-size: 16px;
 }
@@ -1887,7 +1887,7 @@ body {
   min-height: 48px;
 }
 .headline {
-  font-family: var(--serif);
+  font-family: var(--display);
   color: var(--ink);
   padding: 2px 0 14px;
   border-bottom: 1px solid var(--line-2);
@@ -1903,7 +1903,7 @@ body {
 .slide.cc {
   background: #ffffff;
   padding: 15px 40px 0;
-  font-family: Arial, 'Helvetica Neue', Helvetica, sans-serif;
+  font-family: 'Montserrat', Arial, sans-serif;
   font-size: 10px;
   line-height: 1.36;
   color: #1f2a2e;
@@ -1925,11 +1925,11 @@ body {
   color: #34454c;
 }
 .slide.cc .cc-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-weight: 400;
-  font-size: 20.5px;
-  line-height: 1.27;
-  letter-spacing: -0.002em;
+  font-family: 'Montserrat', Arial, sans-serif;
+  font-weight: 500;
+  font-size: 19.5px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   color: #1f2a2e;
   margin: 6px 0 0;
   max-width: 1200px;
@@ -1958,7 +1958,7 @@ body {
   gap: 10px;
   background: #34454c;
   color: #ffffff;
-  font-size: 10px;
+  font-size: 9.6px;
   font-weight: 700;
   letter-spacing: 0.02em;
   padding: 3px 8px;
@@ -1967,19 +1967,19 @@ body {
 .slide.cc .cc-mod > header em {
   font-style: normal;
   font-weight: 400;
-  font-size: 8.8px;
+  font-size: 8.3px;
   color: #d3dbdd;
   letter-spacing: 0;
   text-align: right;
 }
 .slide.cc .cc-note {
-  font-size: 8.8px;
+  font-size: 8.4px;
   color: #6f7c80;
   line-height: 1.35;
   margin-top: 4px;
 }
 .slide.cc .cc-take {
-  font-size: 9.6px;
+  font-size: 8.9px;
   line-height: 1.38;
   color: #1f2a2e;
   border-left: 3px solid #bb7125;
@@ -1997,7 +1997,7 @@ body {
   left: 40px;
   right: 40px;
   bottom: 25px;
-  font-size: 7.9px;
+  font-size: 7.3px;
   line-height: 1.42;
   color: #7a868a;
   border-top: 1px solid #e7e1d4;
@@ -2020,7 +2020,7 @@ body {
   padding: 0 14px;
   background: #efece6;
   color: #8a9498;
-  font-size: 9px;
+  font-size: 8.6px;
   letter-spacing: 0.02em;
 }
 .slide.cc .cc-progress > div:first-child {
@@ -2070,13 +2070,15 @@ body {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 25px;
+  font-family: 'Montserrat', Arial, sans-serif;
+  font-size: 24px;
   line-height: 1.12;
   color: #1f2a2e;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 .slide.cc .cc-tile .v em {
-  font-family: Arial, sans-serif;
+  font-family: 'Montserrat', Arial, sans-serif;
   font-style: normal;
   font-size: 9.5px;
   font-weight: 700;
@@ -2089,7 +2091,7 @@ body {
 }
 .slide.cc .cc-tile p {
   margin: 2px 0 0;
-  font-size: 9.4px;
+  font-size: 8.9px;
   line-height: 1.34;
   color: #3b4a50;
 }
@@ -2098,12 +2100,12 @@ body {
 .slide.cc table.cc-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 9.5px;
+  font-size: 8.9px;
   line-height: 1.32;
 }
 .slide.cc table.cc-table th {
   text-align: left;
-  font-size: 8.2px;
+  font-size: 7.8px;
   font-weight: 700;
   color: #5d6f76;
   text-transform: uppercase;
@@ -2126,7 +2128,7 @@ body {
 .slide.cc table.cc-table th.n {
   text-align: right;
   white-space: nowrap;
-  font-family: Arial, sans-serif;
+  font-family: 'Montserrat', Arial, sans-serif;
   font-variant-numeric: tabular-nums;
 }
 .slide.cc table.cc-table td.c,
@@ -2135,12 +2137,12 @@ body {
 }
 .slide.cc table.cc-table td.segcell b {
   display: block;
-  font-size: 9.8px;
+  font-size: 9.2px;
 }
 .slide.cc table.cc-table .sub {
   display: block;
   color: #6f7c80;
-  font-size: 8.8px;
+  font-size: 8.3px;
   margin-top: 1px;
 }
 .slide.cc .pri {
@@ -2177,19 +2179,20 @@ body {
   padding-left: 8px;
 }
 .slide.cc .cc-stat .v {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 21px;
+  font-family: 'Montserrat', Arial, sans-serif;
+  font-size: 20px;
   line-height: 1.1;
   color: #34454c;
+  font-weight: 500;
 }
 .slide.cc .cc-stat p {
   margin: 2px 0 0;
-  font-size: 9.3px;
+  font-size: 8.8px;
   line-height: 1.33;
   color: #3b4a50;
 }
 .slide.cc .cc-sub {
-  font-size: 9.8px;
+  font-size: 9.2px;
   font-weight: 700;
   color: #1f2a2e;
   border-bottom: 1px solid #d7d0c2;
@@ -2214,14 +2217,14 @@ body {
   gap: 8px;
   padding: 3px 10px;
   color: #ffffff;
-  font-size: 8.8px;
+  font-size: 8.3px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
 }
 .slide.cc .cc-card .band b {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 17px;
+  font-family: 'Montserrat', Arial, sans-serif;
+  font-size: 16px;
   letter-spacing: 0;
 }
 .slide.cc .cc-card .band.cut {
@@ -2235,16 +2238,16 @@ body {
 }
 .slide.cc .cc-card h3 {
   margin: 0;
-  font-size: 11.5px;
+  font-size: 10.8px;
   line-height: 1.2;
   color: #1f2a2e;
 }
 .slide.cc .cc-card .why {
   margin: 0;
-  font-size: 9.3px;
+  font-size: 8.8px;
   line-height: 1.33;
   color: #3b4a50;
-  min-height: 49px;
+  min-height: 47px;
 }
 .slide.cc .cc-card .cash {
   display: flex;
@@ -2254,14 +2257,15 @@ body {
   padding-top: 4px;
 }
 .slide.cc .cc-card .cash .big {
-  font-family: Georgia, 'Times New Roman', serif;
-  font-size: 20px;
+  font-family: 'Montserrat', Arial, sans-serif;
+  font-size: 19px;
   line-height: 1.1;
   color: #1f2a2e;
   white-space: nowrap;
+  font-weight: 500;
 }
 .slide.cc .cc-card .cash .sm {
-  font-size: 8.6px;
+  font-size: 8.1px;
   line-height: 1.25;
   color: #6f7c80;
 }
@@ -2270,7 +2274,7 @@ body {
   grid-template-columns: 52px 1fr;
   gap: 2px 6px;
   align-items: center;
-  font-size: 8.8px;
+  font-size: 8.3px;
   color: #3b4a50;
 }
 .slide.cc .cc-card .res i {
@@ -2294,7 +2298,7 @@ body {
   padding-top: 5px;
 }
 .slide.cc .cc-card dt {
-  font-size: 7.9px;
+  font-size: 7.4px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -2302,7 +2306,7 @@ body {
 }
 .slide.cc .cc-card dd {
   margin: 0;
-  font-size: 9.3px;
+  font-size: 8.8px;
   line-height: 1.32;
   color: #1f2a2e;
 }
@@ -2318,7 +2322,7 @@ body {
 .slide.cc .cc-list li {
   position: relative;
   padding-left: 11px;
-  font-size: 9.4px;
+  font-size: 8.8px;
   line-height: 1.33;
   color: #1f2a2e;
 }
@@ -2338,7 +2342,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 12px;
-  font-size: 8.8px;
+  font-size: 8.3px;
   color: #3b4a50;
   margin-top: 4px;
 }
@@ -2360,7 +2364,7 @@ body {
   grid-template-columns: 10px 1fr auto;
   gap: 3px 6px;
   align-items: center;
-  font-size: 9.2px;
+  font-size: 8.7px;
   color: #1f2a2e;
 }
 .slide.cc .cc-dl i {
@@ -2376,7 +2380,7 @@ body {
 
 /* control table */
 .slide.cc table.cc-table.ctl td {
-  padding: 4px 6px;
+  padding: 3.5px 6px;
 }
 .slide.cc table.cc-table.ctl td b {
   font-weight: 700;
@@ -2408,7 +2412,7 @@ body {
 }
 .slide.cc .cc-gauge > div {
   padding: 4px 9px 5px;
-  font-size: 9.3px;
+  font-size: 8.8px;
   line-height: 1.3;
 }
 .slide.cc .cc-gauge > .lab {
@@ -2420,7 +2424,7 @@ body {
 }
 .slide.cc .cc-gauge b {
   display: block;
-  font-size: 9.8px;
+  font-size: 9.2px;
 }
 .slide.cc .cc-gauge .z1 {
   background: #f8eeeb;
@@ -2472,7 +2476,7 @@ body {
 }
 .slide.cc .cc-step p {
   margin: 0;
-  font-size: 9.3px;
+  font-size: 8.8px;
   line-height: 1.32;
   color: #1f2a2e;
 }
