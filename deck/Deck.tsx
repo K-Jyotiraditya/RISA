@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import raw from '../src/data/source.json';
 import { buildBaseline } from '../src/engine/enrichment';
 import { buildSnapshot } from '../src/engine/snapshot';
@@ -7,66 +7,56 @@ import { runModel, scenarioFrom, type ModelResult, type Scenario } from '../src/
 import { sum } from '../src/engine/format';
 import { addDays, endOfDayMs, fmtDate, ms } from '../src/engine/time';
 import type { SourceData, StrategyId } from '../src/engine/types';
+import logo from './assets/risa-logo.png';
 
-// Three-slide strategy deck in case-competition format: one answer-first title per
-// slide, module headers, infographics for every figure, footnotes and a progress bar.
-// The deck is a standalone page, separate from the command center. It reads only the
-// 2025 dataset and the baseline plan (never the app's saved state), and it shares
-// the calculation engine with the app so both report the same numbers.
+// Three-slide strategy deck. It is a standalone page, separate from the command center:
+// it reads only the 2025 dataset and the baseline plan, and shares the calculation
+// engine with the app so both report the same numbers.
+// Design: slate, sienna and sand only; black or white text; rounded shapes; every chart
+// carries its own labels so panel titles need no captions.
 
-const AUTHOR = 'Shachi Agarwal';
 const BASELINE = buildBaseline(raw as unknown as SourceData);
 
 const L = (n: number, d = 1) => (n / 1e5).toFixed(d).replace(/\.0$/, '');
 const lakh = (n: number, d = 1) => `₹${L(n, d)} lakh`;
+const RL = (n: number, d = 1) => `₹${L(n, d)}L`;
 const K = (n: number) => `₹${Math.round(n / 1000)}K`;
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 const C = {
-  ink: '#1f2a2e',
-  ink2: '#3b4a50',
-  muted: '#6f7c80',
   slate: '#34454c',
-  slate2: '#5d6f76',
-  slate3: '#a8b5b9',
-  slate4: '#dde3e4',
+  slateT: '#b7c1c4',
   sienna: '#bb7125',
-  siennaDark: '#8a5419',
-  buff: '#ebd3a2',
-  buffTint: '#f1e6cf',
-  olive: '#6b7140',
-  russet: '#793327',
-  grid: '#e7e1d4',
+  siennaT: '#e8cca9',
+  sand: '#f3eee6',
+  line: '#d9d0c1',
+  black: '#000000',
+  white: '#ffffff',
 };
 
 type Decision = 'fund' | 'test' | 'cut';
-const DEC_FILL: Record<Decision, string> = { fund: C.slate, test: C.sienna, cut: C.slate3 };
+const DEC_FILL: Record<Decision, string> = { fund: C.slate, test: C.sienna, cut: C.slateT };
 const SECTIONS = ['How high can we aim?', 'Where will we place our bets?', 'How will we know it is working?'];
-const SHORT: Record<StrategyId, string> = { S1: 'Warm network', S2: 'Inbound packages', S3: 'Collection desk', S4: 'Anchor sponsors', S5: 'Cold outbound' };
+const SHORT: Record<StrategyId, string> = { S1: 'Warm network', S2: 'Inbound packages', S3: 'Cash desk', S4: 'Anchor sponsors', S5: 'Cold outbound' };
 
 // ---- frame ------------------------------------------------------------------------------
-function Slide({ n, name, title, notes, source, children }: { n: number; name: string; title: string; notes: string[]; source: string; children: ReactNode }) {
+function Slide({ n, title, sub, rows, children }: { n: number; title: string; sub: string; rows: string; children: ReactNode }) {
   return (
-    <div className="slide cc">
-      <div className="cc-top">
-        <span>CampusFest Bengaluru · Sponsorship growth strategy</span>
-        <b>{name}</b>
+    <div className="slide">
+      <div className="hd">
+        <div>
+          <h1>{title}</h1>
+          <h2>{sub}</h2>
+        </div>
+        <img src={logo} alt="RISA" />
       </div>
-      <h1 className="cc-title">{title}</h1>
-      <div className="cc-accent" />
-      <div className="cc-body">{children}</div>
-      <div className="cc-notes">
-        {notes.map((t, i) => (
-          <span key={i}>
-            {i + 1}. {t}{' '}
-          </span>
-        ))}
-        <span>Source: {source}</span>
+      <div className="bd" style={{ gridTemplateRows: rows }}>
+        {children}
       </div>
-      <div className="cc-progress" aria-label={`Page ${n} of ${SECTIONS.length}`}>
+      <div className="prog" aria-label={`Page ${n} of ${SECTIONS.length}`}>
         {SECTIONS.map((s, i) => (
           <div key={s} className={i + 1 < n ? 'done' : i + 1 === n ? 'on' : ''}>
-            <span className="num">{i + 1}</span>
+            <span>{i + 1}</span>
             <span>{s}</span>
             {i + 1 === n && (
               <span className="pg">
@@ -80,15 +70,24 @@ function Slide({ n, name, title, notes, source, children }: { n: number; name: s
   );
 }
 
-function Mod({ title, unit, children, style }: { title: string; unit?: string; children: ReactNode; style?: React.CSSProperties }) {
+function Panel({ title, children, style }: { title: string; children: ReactNode; style?: CSSProperties }) {
   return (
-    <section className="cc-mod" style={style}>
-      <header>
-        <span>{title}</span>
-        {unit && <em>{unit}</em>}
-      </header>
+    <section className="pnl" style={style}>
+      <h3>{title}</h3>
       {children}
     </section>
+  );
+}
+
+function Key({ points }: { points: ReactNode[] }) {
+  return (
+    <div className="key">
+      <ul className="pts">
+        {points.map((p, i) => (
+          <li key={i}>{p}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -109,15 +108,15 @@ function Scaled({ children, print }: { children: ReactNode; print?: boolean }) {
 }
 
 /** Harvey ball, q = quarters filled (0–4). */
-function Harvey({ q, size = 12 }: { q: number; size?: number }) {
+function Harvey({ q, size = 13 }: { q: number; size?: number }) {
   const c = size / 2;
   const r = c - 1;
   const a = (q / 4) * 2 * Math.PI;
   const x = c + r * Math.sin(a);
   const y = c - r * Math.cos(a);
   return (
-    <svg width={size} height={size} style={{ verticalAlign: '-2px', flex: 'none' }} aria-label={`${q} of 4`}>
-      <circle cx={c} cy={c} r={r} fill="#fff" stroke={C.slate} strokeWidth={1} />
+    <svg width={size} height={size} style={{ flex: 'none', marginTop: 1 }} aria-label={`${q} of 4`}>
+      <circle cx={c} cy={c} r={r} fill={C.white} stroke={C.slate} strokeWidth={1.2} />
       {q >= 4 ? <circle cx={c} cy={c} r={r} fill={C.slate} /> : q > 0 && <path d={`M${c},${c} L${c},${c - r} A${r},${r} 0 ${q > 2 ? 1 : 0} 1 ${x},${y} Z`} fill={C.slate} />}
     </svg>
   );
@@ -125,22 +124,29 @@ function Harvey({ q, size = 12 }: { q: number; size?: number }) {
 
 function Glyph({ kind, size = 8 }: { kind: 'scale' | 'change' | 'stop'; size?: number }) {
   const s = size;
-  const col = kind === 'scale' ? C.olive : kind === 'change' ? C.sienna : C.russet;
   return (
-    <svg width={s} height={s} style={{ marginRight: 5, verticalAlign: '-0.5px' }}>
-      {kind === 'scale' ? <path d={`M${s / 2},0 L${s},${s} L0,${s} Z`} fill={col} /> : kind === 'change' ? <path d={`M${s / 2},0 L${s},${s / 2} L${s / 2},${s} L0,${s / 2} Z`} fill={col} /> : <rect width={s} height={s} fill={col} />}
+    <svg width={s} height={s} style={{ flex: 'none' }}>
+      {kind === 'scale' ? <path d={`M${s / 2},0 L${s},${s} L0,${s} Z`} fill="currentColor" /> : kind === 'change' ? <path d={`M${s / 2},0 L${s},${s / 2} L${s / 2},${s} L0,${s / 2} Z`} fill="currentColor" /> : <rect width={s} height={s} rx={1.5} fill="currentColor" />}
     </svg>
+  );
+}
+
+function Clock({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <circle cx={4} cy={4} r={3.6} fill="none" stroke={C.black} strokeWidth={1} />
+      <path d="M4,2 V4 H5.8" fill="none" stroke={C.black} strokeWidth={1} strokeLinecap="round" />
+    </g>
   );
 }
 
 // ---- slide 1 graphics -------------------------------------------------------------------
 interface FStage {
   label: string;
-  value: string;
-  h: number; // bar height in count-equivalents
+  base: string;
   y25: string;
   str: string;
-  extra?: string;
+  h: number;
   cash?: boolean;
 }
 interface FLink {
@@ -149,38 +155,53 @@ interface FLink {
   days: number | null;
 }
 
-function Funnel({ stages, links, width = 612, height = 176 }: { stages: FStage[]; links: FLink[]; width?: number; height?: number }) {
-  const col = width / stages.length;
-  const bw = 50;
+function Funnel({ stages, links, width = 622, height = 152 }: { stages: FStage[]; links: FLink[]; width?: number; height?: number }) {
+  const labelW = 66;
+  const col = (width - labelW) / stages.length;
+  const bw = 46;
   const top = 26;
-  const maxH = 93;
+  const maxH = 66;
   const mid = top + maxH / 2;
   const maxV = Math.max(...stages.map((s) => s.h));
   const geo = stages.map((s, i) => {
-    const h = Math.max(4, (s.h / maxV) * maxH);
-    const x = i * col + (col - bw) / 2;
-    return { x, y: mid - h / 2, h };
+    const h = Math.max(5, (s.h / maxV) * maxH);
+    return { x: labelW + i * col + (col - bw) / 2, y: mid - h / 2, h };
   });
-  const yl = top + maxH + 15;
+  const yName = top + maxH + 18;
+  const y25 = yName + 18;
+  const yStr = y25 + 16;
   return (
     <svg width={width} height={height} role="img" aria-label="Sponsorship funnel from prospects to cash before opening">
+      <text x={0} y={18} fontSize="10.5" fontWeight={700} fill={C.black}>
+        Base case
+      </text>
+      <text x={0} y={y25} fontSize="10.5" fontWeight={600} fill={C.black}>
+        2025
+      </text>
+      <text x={0} y={yStr} fontSize="10.5" fontWeight={600} fill={C.black}>
+        Stretch
+      </text>
+      <line x1={0} x2={width} y1={yName + 6} y2={yName + 6} stroke={C.line} />
       {links.map((l, i) => {
         const a = geo[i];
         const b = geo[i + 1];
         const cx = (a.x + bw + b.x) / 2;
         return (
           <g key={i}>
-            <polygon points={`${a.x + bw},${a.y} ${b.x},${b.y} ${b.x},${b.y + b.h} ${a.x + bw},${a.y + a.h}`} fill={C.buffTint} />
-            <text x={cx} y={mid - 3} textAnchor="middle" fontSize="12.5" fontWeight={700} fill={C.ink}>
+            <polygon points={`${a.x + bw},${a.y} ${b.x},${b.y} ${b.x},${b.y + b.h} ${a.x + bw},${a.y + a.h}`} fill={C.siennaT} />
+            <text x={cx} y={mid - 6} textAnchor="middle" fontSize="12.5" fontWeight={800} fill={C.black}>
               {pct(l.rate)}
             </text>
-            <text x={cx} y={mid + 9} textAnchor="middle" fontSize="8.4" fill={C.ink2}>
-              {pct(l.rate25)} in 2025
+            <text x={cx} y={mid + 7} textAnchor="middle" fontSize="9.5" fill={C.black}>
+              2025: {pct(l.rate25)}
             </text>
             {l.days != null && (
-              <text x={cx} y={mid + 20} textAnchor="middle" fontSize="8.4" fill={C.muted}>
-                {Math.round(l.days)} days
-              </text>
+              <>
+                <Clock x={cx - 22} y={mid + 12} />
+                <text x={cx - 11} y={mid + 19.5} fontSize="9.5" fill={C.black}>
+                  {Math.round(l.days)} days
+                </text>
+              </>
             )}
           </g>
         );
@@ -190,24 +211,19 @@ function Funnel({ stages, links, width = 612, height = 176 }: { stages: FStage[]
         const cx = g.x + bw / 2;
         return (
           <g key={s.label}>
-            <text x={cx} y={17} textAnchor="middle" fontSize="15" fontWeight={500} fontFamily="Montserrat, Arial, sans-serif" fill={s.cash ? C.siennaDark : C.ink}>
-              {s.value}
+            <text x={cx} y={18} textAnchor="middle" fontSize="16" fontWeight={800} fill={C.black}>
+              {s.base}
             </text>
-            <rect x={g.x} y={g.y} width={bw} height={g.h} fill={s.cash ? C.sienna : C.slate} />
-            <text x={cx} y={yl} textAnchor="middle" fontSize="9.6" fontWeight={700} fill={C.ink}>
+            <rect x={g.x} y={g.y} width={bw} height={g.h} rx={4} fill={s.cash ? C.sienna : C.slate} />
+            <text x={cx} y={yName} textAnchor="middle" fontSize="10.5" fontWeight={700} fill={C.black}>
               {s.label}
             </text>
-            <text x={cx} y={yl + 12} textAnchor="middle" fontSize="8.4" fill={C.ink2}>
-              2025: {s.y25}
+            <text x={cx} y={y25} textAnchor="middle" fontSize="10.5" fill={C.black}>
+              {s.y25}
             </text>
-            <text x={cx} y={yl + 23} textAnchor="middle" fontSize="8.4" fill={C.ink2}>
-              Stretch: {s.str}
+            <text x={cx} y={yStr} textAnchor="middle" fontSize="10.5" fill={C.black}>
+              {s.str}
             </text>
-            {s.extra && (
-              <text x={cx} y={yl + 34} textAnchor="middle" fontSize="8.4" fill={C.siennaDark}>
-                {s.extra}
-              </text>
-            )}
           </g>
         );
       })}
@@ -231,9 +247,9 @@ function wrapWords(t: string, max = 10): string[] {
   return lines;
 }
 
-function Bridge({ steps, width = 566, height = 192 }: { steps: Step[]; width?: number; height?: number }) {
-  const pad = { l: 4, r: 4, t: 16, b: 50 };
-  const max = Math.max(...steps.filter((s) => s.kind === 'total').map((s) => s.value)) * 1.06;
+function Bridge({ steps, width = 518, height = 152 }: { steps: Step[]; width?: number; height?: number }) {
+  const pad = { l: 2, r: 2, t: 16, b: 46 };
+  const max = Math.max(...steps.filter((s) => s.kind === 'total').map((s) => s.value)) * 1.04;
   const slot = (width - pad.l - pad.r) / steps.length;
   const bw = Math.min(24, slot * 0.6);
   const y = (v: number) => pad.t + (1 - v / max) * (height - pad.t - pad.b);
@@ -246,22 +262,22 @@ function Bridge({ steps, width = 566, height = 192 }: { steps: Step[]; width?: n
     return { ...s, x, top: y(hi), bottom: y(lo), cx: x + bw / 2, level: hi };
   });
   const groups = [
-    { label: 'Base case: fix the funnel', kind: 'base' as const, color: C.siennaDark },
-    { label: 'Stretch: scale what works', kind: 'stretch' as const, color: '#8c6d2e' },
+    { label: 'Fix the funnel', kind: 'base' as const },
+    { label: 'Scale what works', kind: 'stretch' as const },
   ];
   const y0 = y(0);
   return (
     <svg width={width} height={height} role="img" aria-label="Bridge from 2025 pre-festival cash to the base and stretch targets">
-      <line x1={pad.l} x2={width - pad.r} y1={y0} y2={y0} stroke={C.slate3} />
+      <line x1={pad.l} x2={width - pad.r} y1={y0} y2={y0} stroke={C.line} />
       {bars.map((b, i) => (
         <g key={i}>
-          {i < bars.length - 1 && <line x1={b.x + bw} x2={bars[i + 1].x} y1={y(b.level)} y2={y(b.level)} stroke={C.slate3} strokeDasharray="2 2" />}
-          <rect x={b.x} y={b.top} width={bw} height={Math.max(1, b.bottom - b.top)} fill={b.kind === 'total' ? C.slate : b.kind === 'base' ? C.sienna : C.buff} />
-          <text x={b.cx} y={b.top - 4} textAnchor="middle" fontSize={b.kind === 'total' ? 10.5 : 9.5} fontWeight={b.kind === 'total' ? 700 : 400} fill={C.ink}>
-            {b.kind === 'total' ? L(b.value) : `+${L(b.value)}`}
+          {i < bars.length - 1 && <line x1={b.x + bw} x2={bars[i + 1].x} y1={y(b.level)} y2={y(b.level)} stroke={C.slateT} strokeDasharray="2 2" />}
+          <rect x={b.x} y={b.top} width={bw} height={Math.max(2, b.bottom - b.top)} rx={3} fill={b.kind === 'total' ? C.slate : b.kind === 'base' ? C.sienna : C.siennaT} />
+          <text x={b.cx} y={b.top - 4} textAnchor="middle" fontSize={b.kind === 'total' ? 11 : 10} fontWeight={b.kind === 'total' ? 800 : 600} fill={C.black}>
+            {b.kind === 'total' ? RL(b.value) : `+${L(b.value)}`}
           </text>
           {wrapWords(b.label, 8).map((ln, k) => (
-            <text key={k} x={b.cx} y={y0 + 11 + k * 10} textAnchor="middle" fontSize="7.8" fontWeight={b.kind === 'total' ? 700 : 400} fill={b.kind === 'total' ? C.ink : C.ink2}>
+            <text key={k} x={b.cx} y={y0 + 12 + k * 10.5} textAnchor="middle" fontSize="9" fontWeight={b.kind === 'total' ? 700 : 500} fill={C.black}>
               {ln}
             </text>
           ))}
@@ -272,11 +288,11 @@ function Bridge({ steps, width = 566, height = 192 }: { steps: Step[]; width?: n
         if (!idx.length) return null;
         const x0 = bars[idx[0]].x - 3;
         const x1 = bars[idx[idx.length - 1]].x + bw + 3;
-        const yb = y0 + 31;
+        const yb = y0 + 32;
         return (
           <g key={g.label}>
-            <path d={`M${x0},${yb - 4} V${yb} H${x1} V${yb - 4}`} fill="none" stroke={C.slate3} />
-            <text x={(x0 + x1) / 2} y={yb + 12} textAnchor="middle" fontSize="9" fontWeight={700} fill={g.color}>
+            <path d={`M${x0},${yb - 4} V${yb} H${x1} V${yb - 4}`} fill="none" stroke={C.black} strokeWidth={0.8} />
+            <text x={(x0 + x1) / 2} y={yb + 12} textAnchor="middle" fontSize="10" fontWeight={700} fill={C.black}>
               {g.label}
             </text>
           </g>
@@ -286,25 +302,24 @@ function Bridge({ steps, width = 566, height = 192 }: { steps: Step[]; width?: n
   );
 }
 
-function PayTimeline({ nodes, width = 566 }: { nodes: { t: string; lines: string[]; hot?: boolean }[]; width?: number }) {
+function PayTimeline({ nodes, width = 518 }: { nodes: { t: string; lines: string[]; hot?: boolean }[]; width?: number }) {
   const x0 = 44;
   const x1 = width - 44;
   const step = (x1 - x0) / (nodes.length - 1);
-  const ly = 22;
+  const ly = 25;
   return (
-    <svg width={width} height={58} role="img" aria-label="How a signed deal becomes cash before opening">
-      <line x1={x0 - 30} x2={x1} y1={ly} y2={ly} stroke={C.slate3} strokeWidth={2} />
+    <svg width={width} height={66} role="img" aria-label="How a signed deal becomes cash before opening">
+      <line x1={x0} x2={x1} y1={ly} y2={ly} stroke={C.slateT} strokeWidth={3} strokeLinecap="round" />
       {nodes.map((n, i) => {
         const x = x0 + i * step;
-        const anchor = 'middle';
         return (
           <g key={n.t}>
-            <circle cx={x} cy={ly} r={5} fill={n.hot ? C.sienna : C.slate} stroke="#fff" strokeWidth={1.5} />
-            <text x={x} y={11} textAnchor={anchor} fontSize="9" fontWeight={700} fill={n.hot ? C.siennaDark : C.ink}>
+            <circle cx={x} cy={ly} r={6} fill={n.hot ? C.sienna : C.slate} stroke={C.white} strokeWidth={2} />
+            <text x={x} y={11} textAnchor="middle" fontSize="10.5" fontWeight={700} fill={C.black}>
               {n.t}
             </text>
             {n.lines.map((ln, k) => (
-              <text key={k} x={x} y={39 + k * 10} textAnchor={anchor} fontSize="8.3" fill={C.ink2}>
+              <text key={k} x={x} y={47 + k * 12} textAnchor="middle" fontSize="10" fill={C.black}>
                 {ln}
               </text>
             ))}
@@ -316,27 +331,24 @@ function PayTimeline({ nodes, width = 566 }: { nodes: { t: string; lines: string
 }
 
 // ---- slide 2 graphics -------------------------------------------------------------------
-function RaceBars({ rows, width = 372 }: { rows: { id: StrategyId; race: number; formula: string; decision: Decision }[]; width?: number }) {
-  const labelW = 112;
-  const barMax = 98;
+function RaceBars({ rows, width = 352 }: { rows: { id: StrategyId; race: number; decision: Decision }[]; width?: number }) {
+  const labelW = 128;
+  const barMax = width - labelW - 44;
   const max = Math.max(...rows.map((r) => r.race));
-  const rowH = 21;
+  const rowH = 30.6;
   return (
-    <svg width={width} height={rows.length * rowH + 2} role="img" aria-label="Risk-adjusted cash per rupee of resources by initiative">
+    <svg width={width} height={rows.length * rowH} role="img" aria-label="Risk-adjusted cash per rupee by initiative">
       {rows.map((r, i) => {
-        const y = i * rowH + 3;
-        const w = Math.max(2, (r.race / max) * barMax);
+        const y = i * rowH;
+        const w = Math.max(3, (r.race / max) * barMax);
         return (
           <g key={r.id}>
-            <text x={0} y={y + 10} fontSize="8.8" fontWeight={700} fill={C.ink}>
+            <text x={0} y={y + 15} fontSize="10.5" fontWeight={600} fill={C.black}>
               {i + 1}. {SHORT[r.id]}
             </text>
-            <rect x={labelW} y={y + 1} width={w} height={12} fill={DEC_FILL[r.decision]} />
-            <text x={labelW + w + 5} y={y + 11} fontSize="10" fontWeight={700} fill={C.ink}>
-              {r.race.toFixed(1)}
-            </text>
-            <text x={labelW + barMax + 34} y={y + 10.5} fontSize="8.4" fill={C.muted}>
-              {r.formula}
+            <rect x={labelW} y={y + 4} width={w} height={15} rx={4} fill={DEC_FILL[r.decision]} />
+            <text x={labelW + w + 6} y={y + 15.5} fontSize="11" fontWeight={800} fill={C.black}>
+              ₹{r.race.toFixed(1)}
             </text>
           </g>
         );
@@ -354,37 +366,41 @@ interface Road {
   gates: { w: number; t: string }[];
 }
 
-function Roadmap({ rows, width = 456 }: { rows: Road[]; width?: number }) {
-  const labelW = 96;
-  const pr = 10;
+function Roadmap({ rows, width = 424 }: { rows: Road[]; width?: number }) {
+  const labelW = 112;
+  const pr = 8;
   const rowH = 26;
-  const top = 6;
+  const top = 4;
   const x = (w: number) => labelW + ((w + 12) / 12) * (width - labelW - pr);
-  const h = top + rows.length * rowH + 22;
+  const axisY = top + rows.length * rowH + 14;
+  const h = axisY + 4;
   const ticks = [-12, -10, -8, -6, -4, -2, 0];
   return (
     <svg width={width} height={h} role="img" aria-label="Execution roadmap in weeks before opening">
       {ticks.map((t) => (
         <g key={t}>
-          <line x1={x(t)} x2={x(t)} y1={top} y2={h - 16} stroke={t === 0 ? C.ink : C.grid} strokeWidth={t === 0 ? 1.5 : 1} />
-          <text x={x(t)} y={h - 5} textAnchor={t === 0 ? 'end' : 'middle'} fontSize="8.6" fill={t === 0 ? C.ink : C.muted} fontWeight={t === 0 ? 700 : 400}>
-            {t === 0 ? 'Opening' : `${-t} wk`}
+          <line x1={x(t)} x2={x(t)} y1={top} y2={axisY - 12} stroke={t === 0 ? C.black : C.line} strokeWidth={t === 0 ? 1.4 : 1} />
+          <text x={x(t)} y={axisY} textAnchor={t === 0 ? 'end' : 'middle'} fontSize="9.5" fontWeight={t === 0 ? 700 : 500} fill={C.black}>
+            {t === 0 ? 'Open' : `${-t}`}
           </text>
         </g>
       ))}
+      <text x={0} y={axisY} fontSize="9.5" fontWeight={600} fill={C.black}>
+        Weeks out
+      </text>
       {rows.map((r, i) => {
         const cy = top + i * rowH + rowH / 2 + 5;
         return (
           <g key={r.id}>
-            <text x={0} y={cy + 3.5} fontSize="8.8" fontWeight={700} fill={C.ink}>
+            <text x={0} y={cy + 3.5} fontSize="10.5" fontWeight={600} fill={C.black}>
               {SHORT[r.id]}
             </text>
-            <rect x={x(r.from)} y={cy - 5} width={x(r.to) - x(r.from)} height={10} fill={r.peak ? C.slate2 : DEC_FILL[r.decision]} />
-            {r.peak && <rect x={x(r.peak[0])} y={cy - 5} width={x(r.peak[1]) - x(r.peak[0])} height={10} fill={DEC_FILL[r.decision]} />}
+            <rect x={x(r.from)} y={cy - 5} width={x(r.to) - x(r.from)} height={10} rx={5} fill={r.peak ? C.slateT : DEC_FILL[r.decision]} />
+            {r.peak && <rect x={x(r.peak[0])} y={cy - 5} width={x(r.peak[1]) - x(r.peak[0])} height={10} rx={5} fill={DEC_FILL[r.decision]} />}
             {r.gates.map((g) => (
               <g key={g.t}>
-                <path d={`M${x(g.w)},${cy - 6} L${x(g.w) + 6},${cy} L${x(g.w)},${cy + 6} L${x(g.w) - 6},${cy} Z`} fill="#fff" stroke={C.ink} strokeWidth={1.3} />
-                <text x={x(g.w) + 2} y={cy - 8} fontSize="8.3" fill={C.ink}>
+                <path d={`M${x(g.w)},${cy - 6} L${x(g.w) + 6},${cy} L${x(g.w)},${cy + 6} L${x(g.w) - 6},${cy} Z`} fill={C.white} stroke={C.black} strokeWidth={1.3} strokeLinejoin="round" />
+                <text x={x(g.w) + 2} y={cy - 9} fontSize="9.5" fontWeight={500} fill={C.black}>
                   {g.t}
                 </text>
               </g>
@@ -396,7 +412,7 @@ function Roadmap({ rows, width = 456 }: { rows: Road[]; width?: number }) {
   );
 }
 
-function Donut({ parts, size = 104, center }: { parts: { value: number; color: string }[]; size?: number; center: [string, string] }) {
+function Donut({ parts, size = 114, center }: { parts: { value: number; color: string }[]; size?: number; center: [string, string] }) {
   const c = size / 2;
   const r = c - 9;
   const total = sum(parts.map((p) => p.value));
@@ -405,20 +421,18 @@ function Donut({ parts, size = 104, center }: { parts: { value: number; color: s
     <svg width={size} height={size} role="img" aria-label="Budget split by decision">
       {parts.map((p, i) => {
         const a1 = a0 + (p.value / total) * 2 * Math.PI;
-        const large = a1 - a0 > Math.PI ? 1 : 0;
-        const d = `M${c + r * Math.cos(a0)},${c + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${c + r * Math.cos(a1)},${c + r * Math.sin(a1)}`;
+        const gap = 0.035;
+        const s = a0 + gap;
+        const e = a1 - gap;
+        const large = e - s > Math.PI ? 1 : 0;
+        const d = `M${c + r * Math.cos(s)},${c + r * Math.sin(s)} A${r},${r} 0 ${large} 1 ${c + r * Math.cos(e)},${c + r * Math.sin(e)}`;
         a0 = a1;
-        return <path key={i} d={d} fill="none" stroke={p.color} strokeWidth={16} />;
+        return <path key={i} d={d} fill="none" stroke={p.color} strokeWidth={16} strokeLinecap="round" />;
       })}
-      {parts.map((_, i) => {
-        // white separators between segments
-        const a = -Math.PI / 2 + (sum(parts.slice(0, i).map((p) => p.value)) / total) * 2 * Math.PI;
-        return <line key={`s${i}`} x1={c + (r - 9) * Math.cos(a)} y1={c + (r - 9) * Math.sin(a)} x2={c + (r + 9) * Math.cos(a)} y2={c + (r + 9) * Math.sin(a)} stroke="#fff" strokeWidth={2} />;
-      })}
-      <text x={c} y={c + 1} textAnchor="middle" fontSize="14" fontWeight={500} fontFamily="Montserrat, Arial, sans-serif" fill={C.ink}>
+      <text x={c} y={c + 2} textAnchor="middle" fontSize="15" fontWeight={800} fill={C.black}>
         {center[0]}
       </text>
-      <text x={c} y={c + 13} textAnchor="middle" fontSize="8.4" fill={C.muted}>
+      <text x={c} y={c + 15} textAnchor="middle" fontSize="9.5" fill={C.black}>
         {center[1]}
       </text>
     </svg>
@@ -426,40 +440,43 @@ function Donut({ parts, size = 104, center }: { parts: { value: number; color: s
 }
 
 // ---- slide 3 graphics -------------------------------------------------------------------
-function Tornado({ items, base, width = 372 }: { items: { label: string; lo: number; hi: number }[]; base: number; width?: number }) {
-  const labelW = 132;
-  const pr = 34;
+function Tornado({ items, base, width = 352 }: { items: { label: string; lo: number; hi: number }[]; base: number; width?: number }) {
+  const labelW = 150;
+  const valW = 34;
   const rowH = 21;
-  const top = 16;
-  const span = Math.max(...items.map((i) => Math.max(base - i.lo, i.hi - base))) * 1.05;
-  const mid = labelW + 34 + (width - labelW - 34 - pr) / 2;
-  const half = (width - labelW - 34 - pr) / 2;
+  const top = 18;
+  const span = Math.max(...items.map((i) => Math.max(base - i.lo, i.hi - base))) * 1.02;
+  const half = (width - labelW - 2 * valW) / 2;
+  const mid = labelW + valW + half;
   const x = (v: number) => mid + ((v - base) / span) * half;
-  const h = top + items.length * rowH + 2;
+  const h = top + items.length * rowH;
   return (
     <svg width={width} height={h} role="img" aria-label="Change in base-case cash when one input moves">
-      <text x={mid} y={9} textAnchor="middle" fontSize="8.6" fontWeight={700} fill={C.ink}>
-        Base {L(base)}
+      <text x={mid - 6} y={10} textAnchor="end" fontSize="9.5" fontWeight={600} fill={C.black}>
+        Input down
+      </text>
+      <text x={mid + 6} y={10} fontSize="9.5" fontWeight={600} fill={C.black}>
+        Input up
       </text>
       {items.map((it, i) => {
         const y = top + i * rowH;
         return (
           <g key={it.label}>
-            <text x={0} y={y + 11} fontSize="8.6" fill={C.ink}>
+            <text x={0} y={y + 12} fontSize="10" fill={C.black}>
               {it.label}
             </text>
-            <rect x={x(it.lo)} y={y + 2} width={mid - x(it.lo)} height={12} fill={C.slate3} />
-            <rect x={mid} y={y + 2} width={x(it.hi) - mid} height={12} fill={C.slate} />
-            <text x={x(it.lo) - 4} y={y + 11.5} textAnchor="end" fontSize="8.6" fill={C.ink2}>
-              {L(it.lo)}
+            <rect x={x(it.lo)} y={y + 2} width={mid - x(it.lo)} height={13} rx={3} fill={C.slateT} />
+            <rect x={mid} y={y + 2} width={x(it.hi) - mid} height={13} rx={3} fill={C.slate} />
+            <text x={x(it.lo) - 4} y={y + 12.5} textAnchor="end" fontSize="9.5" fontWeight={600} fill={C.black}>
+              {RL(it.lo)}
             </text>
-            <text x={x(it.hi) + 4} y={y + 11.5} fontSize="8.6" fill={C.ink2}>
-              {L(it.hi)}
+            <text x={x(it.hi) + 4} y={y + 12.5} fontSize="9.5" fontWeight={600} fill={C.black}>
+              {RL(it.hi)}
             </text>
           </g>
         );
       })}
-      <line x1={mid} x2={mid} y1={top - 3} y2={h} stroke={C.ink} strokeWidth={1.2} />
+      <line x1={mid} x2={mid} y1={top - 2} y2={h} stroke={C.black} strokeWidth={1.2} />
     </svg>
   );
 }
@@ -472,9 +489,9 @@ interface Lane {
   after: number;
 }
 
-function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; width?: number }) {
-  const pad = { l: 108, r: 8, t: 24, b: 20 };
-  const rowH = 36;
+function Replay({ lanes, fest, width = 404 }: { lanes: Lane[]; fest: string; width?: number }) {
+  const pad = { l: 104, r: 6, t: 34, b: 17 };
+  const rowH = 24;
   const height = pad.t + lanes.length * rowH + pad.b;
   const t0 = ms('2025-01-15');
   const t1 = ms(fest);
@@ -482,32 +499,39 @@ function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; wid
   const months = ['2025-02-01', '2025-03-01', '2025-04-01'];
   return (
     <svg width={width} height={height} role="img" aria-label="When the stop rule would have fired for each cold campaign in 2025">
+      <rect x={0} y={1} width={14} height={9} rx={2} fill={C.slateT} />
+      <text x={19} y={9.5} fontSize="9.5" fill={C.black}>
+        Ran before the signal
+      </text>
+      <rect x={130} y={1} width={14} height={9} rx={2} fill={C.sienna} />
+      <text x={149} y={9.5} fontSize="9.5" fill={C.black}>
+        Spend after the signal
+      </text>
       {months.map((m) => (
         <g key={m}>
-          <line x1={x(m)} x2={x(m)} y1={pad.t - 4} y2={height - pad.b} stroke={C.grid} />
-          <text x={x(m)} y={height - 6} textAnchor="middle" fontSize="8.6" fill={C.muted}>
+          <line x1={x(m)} x2={x(m)} y1={pad.t - 8} y2={height - pad.b} stroke={C.line} />
+          <text x={x(m)} y={height - 4} textAnchor="middle" fontSize="9.5" fill={C.black}>
             {fmtDate(m)}
           </text>
         </g>
       ))}
-      <line x1={x(fest)} x2={x(fest)} y1={pad.t - 14} y2={height - pad.b} stroke={C.ink} strokeWidth={1.5} />
-      <text x={x(fest) - 4} y={pad.t - 15} textAnchor="end" fontSize="8.6" fontWeight={700} fill={C.ink}>
-        Festival opens {fmtDate(fest)}
+      <line x1={x(fest)} x2={x(fest)} y1={pad.t - 14} y2={height - pad.b} stroke={C.black} strokeWidth={1.4} />
+      <text x={x(fest) - 4} y={pad.t - 16} textAnchor="end" fontSize="9.5" fontWeight={700} fill={C.black}>
+        Festival {fmtDate(fest)}
       </text>
       {lanes.map((l, i) => {
-        const cy = pad.t + rowH * i + rowH / 2 + 4;
+        const cy = pad.t + rowH * i + rowH / 2 + 2;
         return (
           <g key={l.name}>
-            <text x={pad.l - 8} y={cy + 3.5} textAnchor="end" fontSize="8.8" fontWeight={700} fill={C.ink}>
+            <text x={0} y={cy + 3.5} fontSize="10.5" fontWeight={600} fill={C.black}>
               {l.name}
             </text>
-            <rect x={x(l.start)} y={cy - 6} width={Math.max(0, x(l.stop) - x(l.start))} height={12} fill={C.slate3} />
-            <rect x={x(l.stop)} y={cy - 6} width={Math.max(0, x(l.end) - x(l.stop))} height={12} fill={C.russet} />
-            <path d={`M${x(l.stop)},${cy - 10} L${x(l.stop) + 4},${cy - 14} L${x(l.stop) - 4},${cy - 14} Z`} fill={C.russet} />
-            <text x={x(l.stop) - 6} y={cy - 9} textAnchor="end" fontSize="8.4" fill={C.ink}>
-              Stop signal {fmtDate(l.stop)}
+            <rect x={x(l.start)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.start))} height={14} rx={4} fill={C.slateT} />
+            <rect x={x(l.stop)} y={cy - 7} width={Math.max(0, x(l.end) - x(l.stop))} height={14} rx={4} fill={C.sienna} />
+            <text x={x(l.stop) - 4} y={cy + 3.5} textAnchor="end" fontSize="9" fontWeight={600} fill={C.black}>
+              Stop {fmtDate(l.stop)}
             </text>
-            <text x={x(l.end) - 4} y={cy + 3.5} textAnchor="end" fontSize="8.8" fill="#fff" fontWeight={700}>
+            <text x={x(l.end) - 5} y={cy + 3.5} textAnchor="end" fontSize="9.5" fontWeight={800} fill={C.white}>
               {K(l.after)}
             </text>
           </g>
@@ -520,7 +544,6 @@ function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; wid
 // ---- deck ------------------------------------------------------------------------------
 export default function Deck({ print = false }: { print?: boolean }) {
   const st = BASELINE;
-  const name = AUTHOR;
   const strategies = st.plan.strategies;
   const a = st.plan.assumptions;
   const th = st.plan.thresholds;
@@ -552,16 +575,11 @@ export default function Deck({ print = false }: { print?: boolean }) {
     };
     const by = (id: string) => cms.filter((c) => c.strategyId === id);
     const agg = (id: string) => ({ proposals: sum(by(id).map((c) => c.proposals)), signed: sum(by(id).map((c) => c.signed)) });
-    // industries: brands worked, cash deals signed, average deal, days from proposal to signature
-    const ind: Record<string, { brands: number; won: number; value: number; days: number[] }> = {};
-    const slot = (k2: string) => (ind[k2] = ind[k2] ?? { brands: 0, won: 0, value: 0, days: [] });
-    for (const b of s.brands) slot(b.industry).brands++;
+    const ind: Record<string, { won: number; value: number }> = {};
     for (const o of s.opps.filter((x) => x.isWon && x.supportType === 'cash')) {
-      const r = slot(o.industry);
+      const r = (ind[o.industry] = ind[o.industry] ?? { won: 0, value: 0 });
       r.won++;
       r.value += o.confirmedValue;
-      const p = o.reached.proposal_sent ?? o.reached.negotiating;
-      if (p && o.confirmedAt) r.days.push((ms(o.confirmedAt) - ms(p)) / 86_400_000);
     }
     const maxDeal = Math.max(...s.opps.filter((o) => o.isWon).map((o) => o.confirmedValue));
     // replay: first date each cold campaign crossed its stop line, and spend after that date
@@ -611,7 +629,7 @@ export default function Deck({ print = false }: { print?: boolean }) {
     const prod = (o: typeof planF) => o.prospects * o.conv * o.prop * o.close * o.deal * o.collect;
     const cur = { ...ev.factors };
     let prev = prod(cur);
-    const steps: Step[] = [{ label: '2025 actual', value: prev, kind: 'total' }];
+    const steps: Step[] = [{ label: '2025', value: prev, kind: 'total' }];
     for (const [key, lab] of order) {
       cur[key] = planF[key];
       const next = prod(cur);
@@ -622,9 +640,9 @@ export default function Deck({ print = false }: { print?: boolean }) {
     const d = (id: string) => row(stretch, id).contribution - row(base, id).contribution;
     steps.push({ label: 'Warm network', value: d('S1'), kind: 'stretch' });
     steps.push({ label: 'Inbound', value: d('S2'), kind: 'stretch' });
-    steps.push({ label: 'Collection desk', value: d('S3') + d('S5'), kind: 'stretch' });
+    steps.push({ label: 'Cash desk', value: d('S3') + d('S5'), kind: 'stretch' });
     steps.push({ label: 'Anchors', value: d('S4'), kind: 'stretch' });
-    steps.push({ label: 'Stretch target', value: S.cash, kind: 'total' });
+    steps.push({ label: 'Stretch', value: S.cash, kind: 'total' });
     return steps;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, stretch, ev]);
@@ -633,117 +651,117 @@ export default function Deck({ print = false }: { print?: boolean }) {
   const sens = useMemo(() => {
     const sc0 = scenarioFrom(strategies, 'base');
     const cash = (sc: Scenario) => runModel(strategies, sc, a).totals.cash;
-    const run = (label: string, name2: string, fn: (sc: Scenario, sign: number) => void) => {
+    const run = (label: string, name: string, fn: (sc: Scenario, sign: number) => void) => {
       const lo = structuredClone(sc0);
       fn(lo, -1);
       const hi = structuredClone(sc0);
       fn(hi, 1);
-      return { label, name: name2, lo: cash(lo), hi: cash(hi) };
+      return { label, name, lo: cash(lo), hi: cash(hi) };
     };
     const items = [
-      run('Collection rate, all deals', 'the collection rate', (sc, g) => {
+      run('Collection rate ±10 pts', 'the collection rate', (sc, g) => {
         for (const id of ['S1', 'S2', 'S4', 'S5'] as StrategyId[]) sc[id].collectRate = Math.min(1, sc[id].collectRate + 0.1 * g);
       }),
-      run(`Warm close rate (${pct(sc0.S1.closeRate)})`, 'the warm close rate', (sc, g) => void (sc.S1.closeRate += 0.1 * g)),
-      run(`Warm deal size (${K(sc0.S1.avgDeal)})`, 'the warm deal size', (sc, g) => void (sc.S1.avgDeal *= 1 + 0.1 * g)),
-      run(`Warm reply rate (${pct(sc0.S1.convRate)})`, 'the warm reply rate', (sc, g) => void (sc.S1.convRate = Math.min(1, sc.S1.convRate + 0.1 * g))),
-      run(`Inbound close rate (${pct(sc0.S2.closeRate)})`, 'the inbound close rate', (sc, g) => void (sc.S2.closeRate = Math.min(1, sc.S2.closeRate + 0.1 * g))),
-      run(`Anchor close rate (${pct(sc0.S4.closeRate)})`, 'the anchor close rate', (sc, g) => void (sc.S4.closeRate += 0.1 * g)),
-      run(`Anchor deal size (${lakh(sc0.S4.avgDeal, 0)})`, 'the anchor deal size', (sc, g) => void (sc.S4.avgDeal *= 1 + 0.1 * g)),
+      run('Warm close rate ±10 pts', 'the warm close rate', (sc, g) => void (sc.S1.closeRate += 0.1 * g)),
+      run('Warm deal size ±10%', 'the warm deal size', (sc, g) => void (sc.S1.avgDeal *= 1 + 0.1 * g)),
+      run('Warm reply rate ±10 pts', 'the warm reply rate', (sc, g) => void (sc.S1.convRate = Math.min(1, sc.S1.convRate + 0.1 * g))),
+      run('Inbound close rate ±10 pts', 'the inbound close rate', (sc, g) => void (sc.S2.closeRate = Math.min(1, sc.S2.closeRate + 0.1 * g))),
+      run('Anchor close rate ±10 pts', 'the anchor close rate', (sc, g) => void (sc.S4.closeRate += 0.1 * g)),
+      run('Anchor deal size ±10%', 'the anchor deal size', (sc, g) => void (sc.S4.avgDeal *= 1 + 0.1 * g)),
     ];
-    return { base: cash(sc0), items: items.sort((x, y) => y.hi - y.lo - (x.hi - x.lo)).slice(0, 6) };
+    return { base: cash(sc0), items: items.sort((x, y) => y.hi - y.lo - (x.hi - x.lo)).slice(0, 5) };
   }, [strategies, a]);
 
   const decision: Record<string, Decision> = { S1: 'fund', S2: 'fund', S3: 'fund', S4: 'test', S5: 'cut' };
   const DECISION_TXT: Record<string, string> = { double_down: 'Double down', scale: 'Scale', must_do: 'Fund', gated_test: 'Test with gate', deprioritize: 'Cut to one sprint' };
   const ranked = [...base.rows].sort((x, y) => x.rank - y.rank);
   const fundBudget = sum(['S1', 'S2', 'S3'].map((id) => row(base, id).budget));
-  const maxBudget = Math.max(...base.rows.map((r) => r.budget));
-  const maxHours = Math.max(...base.rows.map((r) => r.hours));
   const coldAfter = sum(ev.lanes.map((l) => l.after));
   const weeks = ev.lanes.map((l) => Math.round((ms('2025-04-12') - ms(l.stop)) / (7 * 86_400_000)));
   const days = (i: number) => ev.f[i]?.avgDays ?? null;
-  const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : NaN);
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 
   const SEGMENTS: { key: string; label: string; why: string; fit: number; pri: [string, string] }[] = [
-    { key: 'Food and beverage', label: 'Food and beverage', why: 'They want sampling and app orders from students who eat out daily.', fit: 4, pri: ['p1', 'Primary'] },
-    { key: 'Mobility', label: 'Mobility and EV', why: 'They want ride, rental and EV sign-ups from students who commute.', fit: 4, pri: ['p1', 'Primary'] },
-    { key: 'Consumer products', label: 'D2C consumer brands', why: 'They want product trials and creator content that sells online.', fit: 3, pri: ['p1', 'Primary'] },
-    { key: 'Education', label: 'Edtech and careers', why: 'They want course leads and hiring pipelines from final-year students.', fit: 3, pri: ['p2', 'Secondary'] },
-    { key: 'Media', label: 'Media and streaming', why: 'They want new subscribers, but their 2025 deals were the smallest.', fit: 2, pri: ['p2', 'Secondary'] },
-    { key: 'Fintech', label: 'Fintech and payments', why: 'They want first-time card and UPI users at the point of sign-up.', fit: 3, pri: ['p3', 'Anchor test'] },
+    { key: 'Food and beverage', label: 'Food and beverage', why: 'They want sampling and app orders from students.', fit: 4, pri: ['slate', 'Primary'] },
+    { key: 'Mobility', label: 'Mobility and EV', why: 'They want ride and rental sign-ups from commuters.', fit: 4, pri: ['slate', 'Primary'] },
+    { key: 'Consumer products', label: 'D2C consumer brands', why: 'They want product trials and creator content.', fit: 3, pri: ['slate', 'Primary'] },
+    { key: 'Education', label: 'Edtech and careers', why: 'They want course leads and final-year hires.', fit: 3, pri: ['light', 'Secondary'] },
+    { key: 'Media', label: 'Media and streaming', why: 'They want subscribers but sign the smallest deals.', fit: 2, pri: ['light', 'Secondary'] },
+    { key: 'Fintech', label: 'Fintech and payments', why: 'They want first-time card and UPI users.', fit: 3, pri: ['sienna', 'Anchor test'] },
   ];
 
   const CARD: Record<StrategyId, { why: string; test: string; kpis: string }> = {
     S1: {
-      why: 'Alumni, partners and creators introduce us to brands, so the first meeting starts from trust. Every intro gets a meeting within 48 hours.',
-      test: 'Pass if the first 15 intros produce 8 meetings by week 2.',
-      kpis: 'Intro-to-meeting rate and proposal-to-signed rate.',
+      why: 'Trusted referrers introduce brands, and we meet each one in 48 hours.',
+      test: 'Pass if 15 intros produce 8 meetings by week 2.',
+      kpis: 'Intro-to-meeting and close rates.',
     },
     S2: {
-      why: 'A public menu of four fixed-price packages, from ₹50K to ₹3 lakh, replaces custom proposals and rewards brands that pay in full upfront.',
-      test: 'Pass if 10 qualified forms arrive within 14 days of launch.',
-      kpis: 'Qualified forms per week and the share paying in full upfront.',
+      why: 'Fixed-price packages replace custom proposals and reward upfront pay.',
+      test: 'Pass if 10 qualified forms arrive in 14 days.',
+      kpis: 'Weekly forms and upfront share.',
     },
     S3: {
-      why: `One owner turns signatures into cash: vendor codes are set up at proposal, invoices go out within 24 hours, and ${pct(a.advancePct)} is due in ${a.advanceDueDays} days.`,
-      test: `Pass if ${pct(th.advanceClearanceScale)} of the first 10 advances clear within ${a.advanceDueDays} days.`,
-      kpis: 'Advances paid on time and days from invoice to cash.',
+      why: `We set vendor codes at proposal and collect ${pct(a.advancePct)} within ${a.advanceDueDays} days.`,
+      test: `Pass if ${pct(th.advanceClearanceScale)} of the first 10 advances clear on time.`,
+      kpis: 'On-time advances and days to cash.',
     },
     S4: {
-      why: 'Brands bid for exclusivity in one category or for the title slot, with a ₹4 lakh floor and 50% paid at the letter of intent.',
-      test: 'Continue only if 3 brands bid by 8 weeks out and 1 signs by 6 weeks out.',
-      kpis: 'Brands in the bid and letters of intent signed.',
+      why: 'Brands bid for category exclusivity or the title slot, with a ₹4 lakh floor.',
+      test: 'Continue only if 3 brands bid by 8 weeks out.',
+      kpis: 'Bidders and signed letters of intent.',
     },
     S5: {
-      why: 'We stop bulk email and run one two-week LinkedIn sprint to 40 decision makers, routing every reply to the package menu.',
-      test: 'Continue only if 1 deal signs for every 15 proposals.',
-      kpis: 'Positive reply rate and opt-outs.',
+      why: 'We stop bulk email and run one LinkedIn sprint to 40 decision makers.',
+      test: 'Continue only if 1 in 15 proposals signs.',
+      kpis: 'Positive replies and opt-outs.',
     },
   };
   const EVID: Record<StrategyId, { q: number; t: string }> = {
     S1: { q: 4, t: `${ev.S1.signed} of ${ev.S1.proposals} warm proposals signed in 2025.` },
     S2: { q: 3, t: `${ev.S2.signed} of ${ev.S2.proposals} inbound proposals signed in 2025.` },
-    S3: { q: 2, t: `${lakh(ev.col.overdue)} of signed cash was unpaid on the 2025 festival eve.` },
-    S4: { q: 1, t: `No 2025 deal exceeded ${lakh(ev.maxDeal)}, so anchor deal sizes are unproven.` },
+    S3: { q: 2, t: `${lakh(ev.col.overdue)} was unpaid on the 2025 festival eve.` },
+    S4: { q: 1, t: `No 2025 deal exceeded ${lakh(ev.maxDeal)}.` },
     S5: { q: 1, t: `${ev.S5.signed} of ${ev.S5.proposals} cold proposals signed in 2025.` },
   };
 
+  const lo = pct(th.stopMaxSignedRate);
+  const hi = pct(th.scaleMinSignedRate);
   const RULE: Record<StrategyId, { risk: string; signal: string; scale: string; change: string; stop: string }> = {
     S1: {
       risk: 'The warm pool runs out at about 100 brands.',
-      signal: 'Intro-to-meeting rate, checked weekly from week 2.',
-      scale: `If ${pct(th.scaleMinSignedRate)} of proposals sign, with ${th.scaleMinSigned} or more deals and cash at ${th.scaleMinCashRoi}× spend, we move cold-outbound budget here and raise referral fees.`,
-      change: `If ${pct(th.stopMaxSignedRate)} to ${pct(th.scaleMinSignedRate)} sign or over ${pct(th.iterateMaxStalledShare)} of deals stall, we narrow referrers to food and mobility and send priced packages first.`,
-      stop: `If under ${pct(th.stopMaxSignedRate)} of ${th.stopMinProposals} or more proposals sign, we return owner hours to inbound and collection.`,
+      signal: 'Intro-to-meeting rate, checked weekly.',
+      scale: `If ${hi} of proposals sign, move cold budget here and raise referral fees.`,
+      change: `If ${lo}–${hi} sign, narrow referrers and send priced packages first.`,
+      stop: `If under ${lo} of ${th.stopMinProposals} proposals sign, move the hours to inbound.`,
     },
     S2: {
       risk: 'Fixed prices undercharge large brands.',
-      signal: 'Qualified form submissions per week.',
-      scale: `If ${pct(th.scaleMinSignedRate)} of proposals sign, we add ₹20K of promotion and a ₹30K starter package.`,
-      change: 'If fewer than 5 forms arrive a week, we test package names and a 5% versus 8% discount for paying upfront.',
-      stop: `If under ${pct(th.stopMaxSignedRate)} of ${th.stopMinProposals} or more proposals sign, we keep the form passive and move promotion budget to warm intros.`,
+      signal: 'Qualified forms per week.',
+      scale: `If ${hi} of proposals sign, add ₹20K of promotion and a starter package.`,
+      change: 'If under 5 forms arrive a week, test new package names and discounts.',
+      stop: `If under ${lo} of ${th.stopMinProposals} proposals sign, keep the form passive.`,
     },
     S3: {
-      risk: 'Strict terms slow brands with fixed procurement cycles.',
-      signal: 'Share of advances paid by the due date, checked daily.',
-      scale: `If ${pct(th.advanceClearanceScale)} or more pay on time, we offer the early-payment discount on every balance invoice.`,
-      change: `If ${pct(th.advanceClearanceEscalate)} to ${pct(th.advanceClearanceScale)} pay on time or an invoice is 7 days late, we run a daily overdue call list.`,
-      stop: `The desk never stops; below ${pct(th.advanceClearanceEscalate)}, we escalate to the brand’s sponsor and hold deliverables until the advance clears.`,
+      risk: 'Strict terms slow brands with fixed procurement.',
+      signal: 'Advances paid by the due date, checked daily.',
+      scale: `If ${pct(th.advanceClearanceScale)} pay on time, offer the early-payment discount on balances.`,
+      change: `If ${pct(th.advanceClearanceEscalate)}–${pct(th.advanceClearanceScale)} pay on time, run a daily call list for overdue invoices.`,
+      stop: `Below ${pct(th.advanceClearanceEscalate)}, escalate to the brand’s sponsor and hold deliverables.`,
     },
     S4: {
-      risk: 'Corporate procurement pushes payment past the festival.',
+      risk: 'Procurement delays push payment past the festival.',
       signal: 'Brands in the sealed bid by 8 weeks out.',
-      scale: 'If a letter of intent with an advance is signed by 6 weeks out, we open a second exclusive category.',
-      change: 'If 3 brands bid but none signs by 6 weeks out, we lower the floor to ₹3 lakh or split exclusivity by day.',
-      stop: 'If fewer than 3 brands bid by 8 weeks out, we release the categories to packages and move the budget to warm intros.',
+      scale: 'If one brand signs with an advance by 6 weeks out, open a second category.',
+      change: 'If 3 brands bid but none signs by 6 weeks out, lower the floor to ₹3 lakh.',
+      stop: 'If under 3 brands bid by 8 weeks out, release the categories to packages.',
     },
     S5: {
       risk: 'Opt-outs damage our sender reputation.',
-      signal: 'Proposal-to-signed rate at the end of the sprint.',
-      scale: `We do not expect to scale; a second sprint needs ${th.scaleMinSigned} signed deals first.`,
-      change: 'If deals sign at under 1 per 10 proposals, we drop email and message partnership managers only.',
-      stop: `If under ${pct(th.stopMaxSignedRate)} of ${th.stopMinProposals} or more proposals sign, or under ${pct(th.stopMaxConvRate)} of ${th.stopMinTouches} touches reply, we stop and pass replies to the package menu.`,
+      signal: 'Proposal-to-signed rate after the sprint.',
+      scale: `We do not expect to scale; a second sprint needs ${th.scaleMinSigned} signed deals.`,
+      change: 'If under 1 in 10 proposals signs, message partnership managers only.',
+      stop: `If under ${lo} of ${th.stopMinProposals} proposals sign, stop and pass replies to the menu.`,
     },
   };
 
@@ -758,7 +776,7 @@ export default function Deck({ print = false }: { print?: boolean }) {
       decision: 'test',
       gates: [
         { w: -8, t: '3 bidders' },
-        { w: -6, t: '1 LOI or stop' },
+        { w: -6, t: '1 signed' },
       ],
     },
     { id: 'S5', from: -10, to: -8, decision: 'cut', gates: [{ w: -8, t: 'Stop unless 1 in 15 signs' }] },
@@ -770,24 +788,18 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={1}
-          name={name}
-          title={`Sponsorship cash collected before the festival can rise from ${lakh(ev.k.cashPreFest)} in 2025 to ${lakh(B.cash)} in the base case and ${lakh(S.cash)} at stretch, because warm channels already convert and collection can start at signature.`}
-          notes={[
-            '2025 cash is simulated from payment terms because the dataset records confirmed value, not bank receipts; all cash is net of 2% TDS.',
-            'Each bridge step changes one funnel factor from its 2025 value to its base-case value, so the steps add up exactly; stretch steps are upgrades to individual initiatives.',
-            'Fit is a team assessment of student reach, Bengaluru presence and willingness to pay upfront; the 2025 data has no fintech brands.',
-            'Bengaluru Innovation Report 2026 (KDEM and 3one4 Capital); AISHE 2021-22.',
-          ]}
-          source="CampusFest 2025 sponsor dataset (180 brands, 58 opportunities, 15 January to 20 April 2025); strategy funnel model; team analysis."
+          title={`Aim for ${lakh(B.cash)}, stretch to ${lakh(S.cash)}`}
+          sub={`Pre-festival sponsorship cash can rise from ${lakh(ev.k.cashPreFest)} in 2025, because warm channels already convert and collection can start at signature.`}
+          rows="84px 199px 1fr"
         >
-          <div className="cc-tiles">
+          <div className="tiles">
             {[
-              { c: C.slate3, l: '2025 result', v: lakh(ev.k.cashPreFest), em: '', p: `It came from ${ev.k.signedCashCount} signed cash deals.¹` },
-              { c: C.slate, l: 'Base case', v: lakh(B.cash), em: `${(B.cash / ev.k.cashPreFest).toFixed(1)}×`, p: `It needs ${Math.round(B.signed)} deals, with ${pct(B.blendedCollectRate ?? 0)} paid before opening.` },
+              { c: C.slateT, l: '2025 result', v: lakh(ev.k.cashPreFest), em: '', p: `It came from ${ev.k.signedCashCount} signed cash deals.` },
+              { c: C.slate, l: 'Base case', v: lakh(B.cash), em: `${(B.cash / ev.k.cashPreFest).toFixed(1)}×`, p: `It needs ${Math.round(B.signed)} deals at ${lakh(B.contracted / B.signed, 2)} each.` },
               { c: C.sienna, l: 'Stretch target', v: lakh(S.cash), em: `${(S.cash / ev.k.cashPreFest).toFixed(1)}×`, p: `It needs ${Math.round(S.signed)} deals from the same five initiatives.` },
-              { c: C.olive, l: 'Return on budget', v: `₹${(B.cash / B.budget).toFixed(1)}`, em: 'per ₹1', p: `It spends ${lakh(B.budget, 2)} of the ${lakh(a.totalBudget, 2)} budget.` },
+              { c: C.slate, l: 'Return on budget', v: `₹${(B.cash / B.budget).toFixed(1)}`, em: 'per ₹1', p: `It spends ${lakh(B.budget, 2)} of the ${lakh(a.totalBudget, 2)} budget.` },
             ].map((t) => (
-              <div key={t.l} className="cc-tile" style={{ '--c': t.c } as React.CSSProperties}>
+              <div key={t.l} className="tile" style={{ '--c': t.c } as CSSProperties}>
                 <div className="l">{t.l}</div>
                 <div className="v">
                   {t.v}
@@ -798,22 +810,15 @@ export default function Deck({ print = false }: { print?: boolean }) {
             ))}
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '612px 566px' }}>
-            <Mod title="Sponsorship funnel model" unit="Base case; 2025 and stretch beneath each stage">
+          <div className="row" style={{ gridTemplateColumns: '650px 1fr' }}>
+            <Panel title="Sponsorship funnel">
               <Funnel
                 stages={[
-                  { label: 'Prospect brands', value: `${Math.round(B.prospects)}`, h: B.prospects, y25: `${ev.counts.prospects}`, str: `${Math.round(S.prospects)}` },
-                  { label: 'Conversations', value: `${Math.round(B.conversations)}`, h: B.conversations, y25: `${ev.counts.conv}`, str: `${Math.round(S.conversations)}` },
-                  { label: 'Proposals', value: `${Math.round(B.proposals)}`, h: B.proposals, y25: `${ev.counts.props}`, str: `${Math.round(S.proposals)}` },
-                  {
-                    label: 'Signed cash deals',
-                    value: `${Math.round(B.signed)}`,
-                    h: B.signed,
-                    y25: `${ev.counts.signed}`,
-                    str: `${Math.round(S.signed)}`,
-                    extra: `Average deal ₹${L(B.contracted / B.signed, 2)}L`,
-                  },
-                  { label: 'Cash before opening', value: `₹${L(B.cash)}L`, h: B.signed * (B.blendedCollectRate ?? 0), y25: `₹${L(ev.k.cashPreFest)}L`, str: `₹${L(S.cash)}L`, cash: true },
+                  { label: 'Prospects', base: `${Math.round(B.prospects)}`, h: B.prospects, y25: `${ev.counts.prospects}`, str: `${Math.round(S.prospects)}` },
+                  { label: 'Conversations', base: `${Math.round(B.conversations)}`, h: B.conversations, y25: `${ev.counts.conv}`, str: `${Math.round(S.conversations)}` },
+                  { label: 'Proposals', base: `${Math.round(B.proposals)}`, h: B.proposals, y25: `${ev.counts.props}`, str: `${Math.round(S.proposals)}` },
+                  { label: 'Signed deals', base: `${Math.round(B.signed)}`, h: B.signed, y25: `${ev.counts.signed}`, str: `${Math.round(S.signed)}` },
+                  { label: 'Cash collected', base: RL(B.cash), h: B.signed * (B.blendedCollectRate ?? 0), y25: RL(ev.k.cashPreFest), str: RL(S.cash), cash: true },
                 ]}
                 links={[
                   { rate: B.conversations / B.prospects, rate25: ev.factors.conv, days: days(1) },
@@ -822,88 +827,87 @@ export default function Deck({ print = false }: { print?: boolean }) {
                   { rate: B.blendedCollectRate ?? 0, rate25: ev.factors.collect, days: days(4) },
                 ]}
               />
-              <div className="cc-note">Each percentage is the base-case rate from the previous stage; the 2025 rate and the average days between stages sit beneath it.</div>
-            </Mod>
-            <Mod title="Bridge from the 2025 result to the targets" unit="Cash received before opening, ₹ lakh²">
+            </Panel>
+            <Panel title="Path from 2025 to the targets">
               <Bridge steps={bridge} />
-            </Mod>
+            </Panel>
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '612px 566px' }}>
-            <Mod title="Who we will sell to, and why they pay" unit="2025 results by industry; fit is our assessment³">
-              <table className="cc-table tight" style={{ tableLayout: 'fixed' }}>
+          <div className="row" style={{ gridTemplateColumns: '650px 1fr' }}>
+            <Panel title="Who we sell to">
+              <table className="tb" style={{ tableLayout: 'fixed' }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 318 }}>Segment and what they want</th>
-                    <th className="n" style={{ width: 50 }}>Brands</th>
-                    <th className="n" style={{ width: 46 }}>Signed</th>
-                    <th className="n" style={{ width: 54 }}>Avg deal</th>
-                    <th className="n" style={{ width: 54, whiteSpace: 'normal' }}>Days to sign</th>
-                    <th className="c" style={{ width: 30 }}>Fit</th>
+                    <th style={{ width: 310 }}>Segment and motivation</th>
+                    <th className="n" style={{ width: 78 }}>2025 deals</th>
+                    <th className="n" style={{ width: 70 }}>Avg deal</th>
+                    <th className="c" style={{ width: 40 }}>Fit</th>
                     <th>Priority</th>
                   </tr>
                 </thead>
                 <tbody>
                   {SEGMENTS.map((g) => {
                     const r = ev.ind[g.key];
-                    const has = !!r && r.brands > 0;
-                    const d = r ? avg(r.days) : NaN;
                     return (
                       <tr key={g.key}>
-                        <td className="segcell">
+                        <td className="seg">
                           <b>{g.label}</b>
-                          <span className="sub">{g.why}</span>
+                          <span>{g.why}</span>
                         </td>
-                        <td className="n">{has ? r.brands : 'None'}</td>
-                        <td className="n">{has ? r.won : '–'}</td>
-                        <td className="n">{has && r.won ? K(r.value / r.won) : '–'}</td>
-                        <td className="n">{Number.isFinite(d) ? Math.round(d) : '–'}</td>
+                        <td className="n">
+                          <b>{r ? r.won : 'New'}</b>
+                        </td>
+                        <td className="n">
+                          <b>{r && r.won ? K(r.value / r.won) : '–'}</b>
+                        </td>
                         <td className="c">
                           <Harvey q={g.fit} />
                         </td>
                         <td>
-                          <span className={`pri ${g.pri[0]}`}>{g.pri[1]}</span>
+                          <span className={`pill ${g.pri[0]}`}>{g.pri[1]}</span>
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-            </Mod>
-            <Mod title="Why the number is credible" unit="2025 evidence">
-              <div className="cc-stats">
-                <div className="cc-stat">
+            </Panel>
+            <Panel title="Why the number holds">
+              <div className="stats">
+                <div className="stat">
                   <div className="v">
                     {ev.S1.signed + ev.S2.signed} of {ev.S1.proposals + ev.S2.proposals}
                   </div>
-                  <p>
-                    Warm and inbound proposals signed in 2025; cold channels signed {ev.S5.signed} of {ev.S5.proposals}.
-                  </p>
+                  <p>Warm and inbound proposals signed in 2025.</p>
                 </div>
-                <div className="cc-stat">
+                <div className="stat">
                   <div className="v">{lakh(ev.col.overdue)}</div>
-                  <p>Signed cash was still unpaid on the eve of the 2025 festival.</p>
+                  <p>Signed cash was still unpaid on the festival eve.</p>
                 </div>
-                <div className="cc-stat">
+                <div className="stat">
                   <div className="v">{Math.round(ev.propToSign)} days</div>
-                  <p>Brands took this long to sign after a proposal, so late deals can still pay.</p>
+                  <p>Brands took this long to sign after a proposal.</p>
                 </div>
               </div>
-              <div className="cc-sub">How a signed deal turns into cash before opening</div>
+              <div className="sub">How a signed deal becomes cash</div>
               <PayTimeline
                 nodes={[
-                  { t: 'Proposal', lines: ['Vendor code is', 'set up early.'] },
-                  { t: 'Signature', lines: ['Terms are in', 'the contract.'] },
-                  { t: 'Invoice', lines: ['It goes out', 'within 24 hours.'] },
-                  { t: `${pct(a.advancePct)} advance`, lines: ['It is due by', `day ${a.advanceDueDays}.`] },
-                  { t: 'Balance', lines: [`It is due ${a.balanceDueDaysBeforeFest} days`, 'before opening.'] },
-                  { t: 'Festival opens', lines: ['Only cash paid', 'by now counts.'], hot: true },
+                  { t: 'Proposal', lines: ['Vendor code', 'set up early'] },
+                  { t: 'Signature', lines: ['Payment terms', 'in contract'] },
+                  { t: 'Invoice', lines: ['Sent within', '24 hours'] },
+                  { t: `${pct(a.advancePct)} advance`, lines: ['Due by', `day ${a.advanceDueDays}`] },
+                  { t: 'Balance', lines: [`Due ${a.balanceDueDaysBeforeFest} days`, 'before opening'] },
+                  { t: 'Festival', lines: ['Only cash in', 'the bank counts'], hot: true },
                 ]}
               />
-              <div className="cc-take">
-                <b>Selection criteria.</b> We pick brands that sell to students aged 18 to 24, can sign within two weeks and will pay half upfront; Bengaluru, with 57 unicorns and 1,106 colleges, has more of them than any other city.⁴
+              <div className="sub">We pick brands that</div>
+              <div className="chips">
+                <span className="chip">Sell to students</span>
+                <span className="chip">Based in Bengaluru</span>
+                <span className="chip">Sign in 2 weeks</span>
+                <span className="chip">Pay 50% upfront</span>
               </div>
-            </Mod>
+            </Panel>
           </div>
         </Slide>
       </Scaled>
@@ -912,107 +916,81 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={2}
-          name={name}
-          title={`We will put ${pct(fundBudget / B.budget)} of the ${lakh(B.budget, 2)} budget behind warm introductions, inbound packages and collection, test anchor sponsors behind a hard gate, and cut cold outbound to a single sprint.`}
-          notes={[
-            `RACE = (base-case cash contribution × confidence) ÷ (budget + team hours × ₹${a.hourCostInr}). Confidence is 0.85 where 2025 data shows the mechanism working and 0.30 to 0.35 where it shows failure or has no evidence.`,
-            'The collection desk adds percentage points to every other initiative, and its cash is counted once.',
-          ]}
-          source="CampusFest 2025 sponsor dataset; strategy funnel model; team analysis."
+          title="Back warm channels, gate anchors, cut cold outbound"
+          sub={`We put ${pct(fundBudget / B.budget)} of the ${lakh(B.budget, 2)} budget behind warm introductions, inbound packages and collection, test anchor sponsors behind a hard gate, and keep cold outbound to one sprint.`}
+          rows="1fr 233px"
         >
-          <div className="cc-cards">
+          <div className="cards">
             {ranked.map((r) => {
               const s = sOf(r.id);
               const id = r.id as StrategyId;
               const dec = decision[id];
               return (
-                <div key={id} className="cc-card">
-                  <div className={`band ${dec === 'cut' ? 'cut' : ''}`} style={{ background: DEC_FILL[dec] }}>
-                    <b>{r.rank}</b>
-                    <span>{DECISION_TXT[s.bet]}</span>
+                <div key={id} className="card">
+                  <div className={`top ${dec === 'cut' ? 'grey' : ''}`} style={{ background: DEC_FILL[dec] }}>
+                    <span className="rk">{r.rank}</span>
+                    <span className="dec">{DECISION_TXT[s.bet]}</span>
                   </div>
-                  <div className="in">
-                    <h3>{s.name}</h3>
-                    <p className="why">{CARD[id].why}</p>
-                    <div className="cash">
-                      <span className="big">
-                        {id === 'S3' ? '+' : ''}
-                        {lakh(r.contribution)}
-                      </span>
-                      <span className="sm">
-                        {id === 'S3' ? 'added by faster payment' : 'base-case cash²'}
-                        <br />
-                        {lakh(row(stretch, id).contribution)} at stretch
-                      </span>
+                  <h3 className="cx first">{s.name}</h3>
+                  <p className="cx why">{CARD[id].why}</p>
+                  <div className="cx cash">
+                    <b>
+                      {id === 'S3' ? '+' : ''}
+                      {lakh(r.contribution)}
+                    </b>
+                    <span>Base case, {lakh(row(stretch, id).contribution)} at stretch</span>
+                  </div>
+                  <div className="cx res">
+                    <span>
+                      <b>{K(r.budget)}</b> budget
+                    </span>
+                    <span>
+                      <b>{Math.round(r.hours)} h</b> team time
+                    </span>
+                  </div>
+                  <div className="cx item rule">
+                    <div className="lbl">Evidence</div>
+                    <div className="txt">
+                      <Harvey q={EVID[id].q} size={12} />
+                      <span>{EVID[id].t}</span>
                     </div>
-                    <div className="res" style={{ '--c': DEC_FILL[dec] } as React.CSSProperties}>
-                      <span>{K(r.budget)}</span>
-                      <i>
-                        <s style={{ width: `${(r.budget / maxBudget) * 100}%` }} />
-                      </i>
-                      <span>{Math.round(r.hours)} hours</span>
-                      <i>
-                        <s style={{ width: `${(r.hours / maxHours) * 100}%` }} />
-                      </i>
-                    </div>
-                    <dl>
-                      <div>
-                        <dt>Evidence</dt>
-                        <dd style={{ display: 'flex', gap: 5, alignItems: 'flex-start' }}>
-                          <Harvey q={EVID[id].q} size={11} />
-                          <span>{EVID[id].t}</span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>First test</dt>
-                        <dd>{CARD[id].test}</dd>
-                      </div>
-                      <div>
-                        <dt>KPIs we watch</dt>
-                        <dd>{CARD[id].kpis}</dd>
-                      </div>
-                    </dl>
+                  </div>
+                  <div className="cx item">
+                    <div className="lbl">First test</div>
+                    <div className="txt">{CARD[id].test}</div>
+                  </div>
+                  <div className="cx item last">
+                    <div className="lbl">KPIs</div>
+                    <div className="txt">{CARD[id].kpis}</div>
                   </div>
                 </div>
               );
             })}
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '372px 456px 328px' }}>
-            <Mod title="Ranking rule: risk-adjusted cash per rupee" unit="RACE score¹">
-              <div className="cc-note" style={{ margin: '0 0 6px', color: C.ink }}>
-                Score = (base-case cash × evidence confidence) ÷ (budget + team hours × ₹{a.hourCostInr})
+          <div className="row" style={{ gridTemplateColumns: '380px 452px 1fr' }}>
+            <Panel title="Ranking: risk-adjusted cash per ₹1">
+              <div className="formula">
+                Score = cash × confidence ÷ (budget + hours × ₹{a.hourCostInr})
               </div>
-              <RaceBars
-                rows={ranked.map((r) => ({
-                  id: r.id as StrategyId,
-                  race: r.race ?? 0,
-                  decision: decision[r.id],
-                  formula: `₹${L(r.contribution)}L × ${sOf(r.id).confidence.toFixed(2)} ÷ ${K(r.cost)}`,
-                }))}
-              />
-              <div className="cc-take">
-                <b>Result.</b> Warm introductions return ₹{(ranked[0].race ?? 0).toFixed(1)} of risk-adjusted cash for every rupee of resources, while cold outbound returns ₹{(ranked[ranked.length - 1].race ?? 0).toFixed(1)}, so money follows the score.
-              </div>
-            </Mod>
-            <Mod title="Execution roadmap" unit="Bars show when each initiative runs; diamonds are go or stop gates">
+              <RaceBars rows={ranked.map((r) => ({ id: r.id as StrategyId, race: r.race ?? 0, decision: decision[r.id] }))} />
+            </Panel>
+            <Panel title="Execution roadmap">
               <Roadmap rows={roadmap} />
-              <div className="cc-take">
-                <b>Dependencies.</b> Every initiative uses the collection desk’s payment terms from day one, and large inbound brands move to the anchor track, so the two never bid for the same brand.
-              </div>
-            </Mod>
-            <Mod title="Budget, and what we reject" unit={`${lakh(a.totalBudget, 2)} available`}>
-              <div className="cc-split">
+              <Key points={['Every initiative uses the cash desk’s payment terms.']} />
+            </Panel>
+            <Panel title={`Budget of ${lakh(a.totalBudget, 2)}`}>
+              <div className="split">
                 <Donut
-                  center={[`₹${L(B.budget, 2)}L`, 'allocated']}
+                  center={[RL(B.budget, 2), 'allocated']}
                   parts={[
                     { value: fundBudget, color: DEC_FILL.fund },
                     { value: row(base, 'S4').budget, color: DEC_FILL.test },
                     { value: row(base, 'S5').budget, color: DEC_FILL.cut },
-                    { value: a.totalBudget - B.budget, color: '#efe6d3' },
+                    { value: a.totalBudget - B.budget, color: C.white },
                   ]}
                 />
-                <div className="cc-dl">
+                <div className="legend">
                   <i style={{ background: DEC_FILL.fund }} />
                   <span>Fund 1–3</span>
                   <span>{K(fundBudget)}</span>
@@ -1022,21 +1000,17 @@ export default function Deck({ print = false }: { print?: boolean }) {
                   <i style={{ background: DEC_FILL.cut }} />
                   <span>Cut 5</span>
                   <span>{K(row(base, 'S5').budget)}</span>
-                  <i style={{ background: '#efe6d3' }} />
+                  <i style={{ background: C.white }} />
                   <span>Reserve</span>
                   <span>{K(a.totalBudget - B.budget)}</span>
                 </div>
               </div>
-              <div className="cc-note" style={{ color: C.ink2 }}>
-                The plan uses {Math.round(B.hours)} of {a.teamHoursAvailable} team hours, which leaves {a.teamHoursAvailable - Math.round(B.hours)} hours for live deals.
-              </div>
-              <div className="cc-sub">Ideas we reject</div>
-              <ul className="cc-list x">
+              <div className="sub">Ideas we reject</div>
+              <ul className="pts">
                 <li>Barter brought {lakh(ev.k.contractedInKind)} of goods in 2025 but no cash.</li>
-                <li>Performance retainers and ticket revenue share pay after opening.</li>
-                <li>Bulk cold email signed nothing in 2025 and harms our reputation.</li>
+                <li>Retainers and ticket revenue share pay after opening.</li>
               </ul>
-            </Mod>
+            </Panel>
           </div>
         </Slide>
       </Scaled>
@@ -1045,32 +1019,34 @@ export default function Deck({ print = false }: { print?: boolean }) {
       <Scaled print={print}>
         <Slide
           n={3}
-          name={name}
-          title={`Pre-set stop rules would have cut all three cold channels ${Math.min(...weeks)} to ${Math.max(...weeks)} weeks before the 2025 festival and saved ₹${Math.round(coldAfter / 1000)}K; the command center now checks the same rules every day.`}
-          notes={[
-            'Thresholds are set before launch and can be edited in the command center; “weeks out” counts back from opening day.',
-            'The replay re-runs the 2025 data every two days against the stop rule; spend after the signal assumes committed spend accrues evenly over each campaign window.',
-            'Each rate moves by 10 percentage points and each deal size by 10%, with every other input held at the base case.',
-          ]}
-          source="CampusFest 2025 sponsor dataset; command-center replay; strategy funnel model."
+          title="Pre-set rules tell us when to scale, change or stop"
+          sub={`Replayed on 2025 data, the stop rule would have cut all three cold channels ${Math.min(...weeks)} to ${Math.max(...weeks)} weeks before the festival and saved ₹${Math.round(coldAfter / 1000)}K; the command center now checks every rule daily.`}
+          rows="1fr 58px 206px"
         >
-          <Mod title="Early signals and decision rules for each initiative" unit="Thresholds are agreed before launch¹">
-            <table className="cc-table ctl">
+          <Panel title="Early signals and decision rules">
+            <table className="tb ctl" style={{ tableLayout: 'fixed' }}>
               <thead>
                 <tr>
-                  <th style={{ width: 196 }}>Initiative and biggest risk</th>
+                  <th style={{ width: 168 }}>Initiative</th>
+                  <th style={{ width: 168 }}>Biggest risk</th>
                   <th style={{ width: 150 }}>Early signal</th>
                   <th className="sc">
-                    <Glyph kind="scale" />
-                    Scale
+                    <span className="pill slate">
+                      <Glyph kind="scale" />
+                      Scale
+                    </span>
                   </th>
                   <th className="ch">
-                    <Glyph kind="change" />
-                    Change
+                    <span className="pill sienna">
+                      <Glyph kind="change" />
+                      Change
+                    </span>
                   </th>
                   <th className="st">
-                    <Glyph kind="stop" />
-                    Stop
+                    <span className="pill grey">
+                      <Glyph kind="stop" />
+                      Stop
+                    </span>
                   </th>
                 </tr>
               </thead>
@@ -1083,92 +1059,63 @@ export default function Deck({ print = false }: { print?: boolean }) {
                         <b>
                           {r.rank}. {sOf(id).name}
                         </b>
-                        <span className="sub">Risk: {RULE[id].risk}</span>
                       </td>
+                      <td>{RULE[id].risk}</td>
                       <td>{RULE[id].signal}</td>
-                      <td>{RULE[id].scale}</td>
-                      <td>{RULE[id].change}</td>
-                      <td>{RULE[id].stop}</td>
+                      <td className="sc">{RULE[id].scale}</td>
+                      <td className="ch">{RULE[id].change}</td>
+                      <td className="st">{RULE[id].stop}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </Mod>
+          </Panel>
 
-          <div className="cc-gauge">
+          <div className="gauge">
             <div className="lab">Whole programme, 3 weeks before opening: projected cash against the base target</div>
-            <div className="z1">
+            <div className="z z1">
               <b>Below {pct(th.coverageStop)}</b>
-              We freeze new prospecting and move every owner to closing and collection.
+              <span>Freeze new prospecting and move every owner to collection.</span>
             </div>
-            <div className="z2">
+            <div className="z z2">
               <b>
-                {pct(th.coverageStop)} to 100%
+                {pct(th.coverageStop)}–100%
               </b>
-              We move owners from prospecting to collection and offer early-payment discounts.
+              <span>Move owners from prospecting to collection.</span>
             </div>
-            <div className="z3">
-              <b>100% or more</b>
-              We open the stretch levers: higher referral fees and a second anchor category.
+            <div className="z z3">
+              <b>100%+</b>
+              <span>Open the stretch levers and a second anchor category.</span>
             </div>
           </div>
 
-          <div className="cc-row" style={{ gridTemplateColumns: '372px 412px 372px' }}>
-            <Mod title="Critical variables" unit="Base-case cash, ₹ lakh, if one input moves³">
+          <div className="row" style={{ gridTemplateColumns: '380px 432px 1fr' }}>
+            <Panel title="What moves the result most">
               <Tornado items={sens.items} base={sens.base} />
-              <div className="cc-take">
-                <b>Result.</b> {sens.items[0].name[0].toUpperCase() + sens.items[0].name.slice(1)} and {sens.items[1].name} move base-case cash the most, so both sit on the daily view.
-              </div>
-            </Mod>
-            <Mod title="2025 replay of the stop rule" unit="Cold campaigns; red marks spend after the signal²">
+              <Key points={[`${cap(sens.items[0].name)} and ${sens.items[1].name} matter most.`]} />
+            </Panel>
+            <Panel title="2025 replay of the stop rule">
               <Replay lanes={ev.lanes} fest="2025-04-12" />
-              <div className="cc-take">
-                {ev.S5.signed === 0 ? (
-                  <>
-                    <b>Result.</b> None of the three campaigns signed a deal after its signal fired, so stopping on the signal would have cost no revenue.
-                  </>
-                ) : (
-                  <>
-                    <b>Result.</b> The cold campaigns signed {ev.S5.signed} deals in total, far fewer than the spend after each signal would justify.
-                  </>
-                )}
+              <Key points={[ev.S5.signed === 0 ? 'No cold campaign signed after its signal, so stopping cost nothing.' : `Cold campaigns signed only ${ev.S5.signed} deals in total.`]} />
+            </Panel>
+            <Panel title="How the command center acts">
+              <div className="steps">
+                {[
+                  ['1', 'Measure', 'It recomputes every KPI after each edit.'],
+                  ['2', 'Diagnose', 'It splits the gap into funnel drivers.'],
+                  ['3', 'Decide', 'It queues each threshold crossing.'],
+                  ['4', 'Execute', 'It applies stops and moves in one click.'],
+                  ['AI', 'Analyst', 'It answers questions and drafts changes.'],
+                ].map(([k, h, p]) => (
+                  <div key={k} className={`step ${k === 'AI' ? 'ai' : ''}`}>
+                    <span className="k">{k}</span>
+                    <b>{h}</b>
+                    <p>{p}</p>
+                  </div>
+                ))}
               </div>
-            </Mod>
-            <Mod title="How the command center acts on signals" unit="Dashboard and AI analyst">
-              <div className="cc-steps">
-                <div className="cc-step">
-                  <span className="k">1</span>
-                  <p>
-                    <b>Measure.</b> Every indicator is recomputed from live records after each change, for any past date.
-                  </p>
-                </div>
-                <div className="cc-step">
-                  <span className="k">2</span>
-                  <p>
-                    <b>Diagnose.</b> The gap to target is split into funnel drivers, and deals stalled for over {a.stallDays} days are flagged.
-                  </p>
-                </div>
-                <div className="cc-step">
-                  <span className="k">3</span>
-                  <p>
-                    <b>Decide.</b> Each threshold crossing joins the decision queue with its evidence, and one click applies the stop, budget move or task.
-                  </p>
-                </div>
-                <div className="cc-step">
-                  <span className="k">4</span>
-                  <p>
-                    <b>Execute.</b> Deals, invoices, tasks and campaigns are edited in place, and every change is logged.
-                  </p>
-                </div>
-                <div className="cc-step ai">
-                  <span className="k">AI</span>
-                  <p>
-                    <b>Analyst.</b> It answers questions from the same data, cites its sources, and drafts changes that run only after approval.
-                  </p>
-                </div>
-              </div>
-            </Mod>
+            </Panel>
           </div>
         </Slide>
       </Scaled>
