@@ -1,7 +1,7 @@
 # Sponsorship Growth Command Center: CampusFest, Bengaluru
 
 **Challenge B: maximise sponsorship cash collected before the festival.**
-Candidate: Shachi Agarwal
+Candidate: Shachi Agarwal (Roll No. 23HS10061)
 
 | Deliverable | Where |
 |---|---|

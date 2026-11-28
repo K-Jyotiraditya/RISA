@@ -11,3 +11,6 @@ dist
 # Provided assignment material that is not needed to build or run the app
 RISA Labs Growth APM Assignment.pdf
 Attendee Dataset.xlsx
+
+# packaged submission (built locally, not tracked)
+submission/

@@ -48,7 +48,15 @@ function Slide({ n, title, sub, rows, children }: { n: number; title: string; su
           <h1>{title}</h1>
           <h2>{sub}</h2>
         </div>
-        <img src={logo} alt="RISA" />
+        <div className="brand">
+          {n === 1 && (
+            <div className="who">
+              <b>Shachi Agarwal</b>
+              <span>Roll No. 23HS10061</span>
+            </div>
+          )}
+          <img src={logo} alt="RISA" />
+        </div>
       </div>
       <div className="bd" style={{ gridTemplateRows: rows }}>
         {children}
