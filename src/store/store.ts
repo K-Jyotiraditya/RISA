@@ -15,7 +15,6 @@ import { isIsoDate } from '../engine/time';
 // ---------------------------------------------------------------------------
 
 const KEY = 'scc.live-state.v3';
-const CANDIDATE = 'Shachi Agarwal';
 
 type Listener = () => void;
 
@@ -50,7 +49,7 @@ class Store {
   private changeListeners = new Set<(e: ChangeEvent) => void>();
 
   constructor() {
-    this.baseline = Object.freeze(buildBaseline(raw as unknown as SourceData, CANDIDATE)) as AppState;
+    this.baseline = Object.freeze(buildBaseline(raw as unknown as SourceData)) as AppState;
     const saved = safeGet();
     let state: AppState | null = null;
     if (saved) {
@@ -61,8 +60,6 @@ class Store {
         state = null;
       }
     }
-    // A saved state keeps its own copy of the name; unless someone typed one, use the current default.
-    if (state && !state.settings.candidateNameEdited) state = { ...state, settings: { ...state.settings, candidateName: CANDIDATE } };
     this.state = state ?? structuredClone(this.baseline);
   }
 
@@ -128,10 +125,6 @@ class Store {
   setAsOf(date: string) {
     if (!isIsoDate(date)) return;
     this.commit({ ...this.state, settings: { ...this.state.settings, asOf: date } });
-  }
-
-  setCandidate(name: string) {
-    this.commit({ ...this.state, settings: { ...this.state.settings, candidateName: name, candidateNameEdited: true } });
   }
 
   reset() {

@@ -541,7 +541,7 @@ export function buildPlan(src: SourceData): PlanLayer {
   };
 }
 
-export function buildBaseline(raw: SourceData, candidateName: string): AppState {
+export function buildBaseline(raw: SourceData): AppState {
   const source: SourceData = {
     ...raw,
     campaigns: [...raw.campaigns, ...NEW_CAMPAIGNS],
@@ -550,7 +550,7 @@ export function buildBaseline(raw: SourceData, candidateName: string): AppState 
     schemaVersion: 3,
     source,
     plan: buildPlan(source),
-    settings: { asOf: DEFAULT_AS_OF, candidateName },
+    settings: { asOf: DEFAULT_AS_OF },
     audit: [],
     seq: 1,
     updatedAt: toIst(Date.parse('2025-04-11T20:00:00+05:30')),

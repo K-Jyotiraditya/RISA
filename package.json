@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "extract": "python scripts/extract_dataset.py",
+    "deck": "vite --config deck/vite.config.ts",
     "slides:pdf": "node scripts/export_slides_pdf.mjs"
   },
   "dependencies": {

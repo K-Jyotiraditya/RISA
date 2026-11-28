@@ -9,10 +9,9 @@ import Diagnose from './views/Diagnose';
 import Decide from './views/Decide';
 import Execute from './views/Execute';
 
-const Strategy = lazy(() => import('./views/Strategy'));
 const DataView = lazy(() => import('./views/DataView'));
 
-export type View = 'measure' | 'diagnose' | 'decide' | 'execute' | 'strategy' | 'data';
+export type View = 'measure' | 'diagnose' | 'decide' | 'execute' | 'data';
 
 const NAV: { id: View; label: string; title: string; icon: string }[] = [
   { id: 'measure', label: 'Measure', title: 'Measure performance', icon: 'M3 3v18h18M7 15l4-4 3 3 5-6' },
@@ -21,7 +20,6 @@ const NAV: { id: View; label: string; title: string; icon: string }[] = [
   { id: 'execute', label: 'Execute', title: 'Manage execution', icon: 'M4 6h16M4 12h10M4 18h7M17 15l2 2 4-4' },
 ];
 const NAV2: { id: View; label: string; title: string; icon: string }[] = [
-  { id: 'strategy', label: 'Strategy', title: 'Strategy slides', icon: 'M3 5h18v12H3zM8 21h8M12 17v4' },
   { id: 'data', label: 'Data', title: 'Data and baseline', icon: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3' },
 ];
 
@@ -54,7 +52,7 @@ export const useUi = () => useContext(Ui);
 function parseHash(): { view: View; params: Record<string, string> } {
   const h = window.location.hash.replace(/^#\/?/, '');
   const [v, q] = h.split('?');
-  const view = (['measure', 'diagnose', 'decide', 'execute', 'strategy', 'data'].includes(v) ? v : 'measure') as View;
+  const view = (['measure', 'diagnose', 'decide', 'execute', 'data'].includes(v) ? v : 'measure') as View;
   return { view, params: Object.fromEntries(new URLSearchParams(q ?? '')) };
 }
 
@@ -89,7 +87,6 @@ export default function App() {
   const [copilot, setCopilot] = useState(() => readPref('scc.copilot', true));
   const [compare, setCompare] = useState(false);
   const [theme, setTheme] = useState(readTheme);
-  const isPrint = params.print === '1';
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -129,13 +126,6 @@ export default function App() {
       : `Festival opens in ${Math.ceil(d)} days`;
   const title = [...NAV, ...NAV2].find((n) => n.id === view)?.title ?? '';
   const withSummary = view === 'measure' || view === 'diagnose' || view === 'decide' || view === 'execute';
-
-  if (isPrint && view === 'strategy')
-    return (
-      <Suspense fallback={null}>
-        <Strategy print />
-      </Suspense>
-    );
 
   return (
     <Ui.Provider value={{ view, go, params, compare }}>
@@ -224,7 +214,6 @@ export default function App() {
             {view === 'decide' && <Decide />}
             {view === 'execute' && <Execute />}
             <Suspense fallback={<div className="muted">This page is loading.</div>}>
-              {view === 'strategy' && <Strategy />}
               {view === 'data' && <DataView />}
             </Suspense>
           </div>

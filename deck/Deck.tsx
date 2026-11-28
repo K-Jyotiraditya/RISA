@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { store, useAppState } from '../store/store';
-import { buildSnapshot } from '../engine/snapshot';
-import { campaignMetrics, collections, funnel, kpis, spendToDate } from '../engine/metrics';
-import { runModel, scenarioFrom, type ModelResult, type Scenario } from '../engine/model';
-import { sum } from '../engine/format';
-import { addDays, endOfDayMs, fmtDate, ms } from '../engine/time';
-import type { StrategyId } from '../engine/types';
+import raw from '../src/data/source.json';
+import { buildBaseline } from '../src/engine/enrichment';
+import { buildSnapshot } from '../src/engine/snapshot';
+import { campaignMetrics, collections, funnel, kpis, spendToDate } from '../src/engine/metrics';
+import { runModel, scenarioFrom, type ModelResult, type Scenario } from '../src/engine/model';
+import { sum } from '../src/engine/format';
+import { addDays, endOfDayMs, fmtDate, ms } from '../src/engine/time';
+import type { SourceData, StrategyId } from '../src/engine/types';
 
 // Three-slide strategy deck in case-competition format: one answer-first title per
 // slide, module headers, infographics for every figure, footnotes and a progress bar.
-// Every number is computed from the strategy model, the thresholds in force and the
-// 2025 dataset, so the deck changes when the plan changes.
+// The deck is a standalone page, separate from the command center. It reads only the
+// 2025 dataset and the baseline plan (never the app's saved state), and it shares
+// the calculation engine with the app so both report the same numbers.
+
+const AUTHOR = 'Shachi Agarwal';
+const BASELINE = buildBaseline(raw as unknown as SourceData);
 
 const L = (n: number, d = 1) => (n / 1e5).toFixed(d).replace(/\.0$/, '');
 const lakh = (n: number, d = 1) => `₹${L(n, d)} lakh`;
@@ -513,9 +518,9 @@ function Replay({ lanes, fest, width = 412 }: { lanes: Lane[]; fest: string; wid
 }
 
 // ---- deck ------------------------------------------------------------------------------
-export default function Strategy({ print = false }: { print?: boolean }) {
-  const st = useAppState();
-  const name = st.settings.candidateName;
+export default function Deck({ print = false }: { print?: boolean }) {
+  const st = BASELINE;
+  const name = AUTHOR;
   const strategies = st.plan.strategies;
   const a = st.plan.assumptions;
   const th = st.plan.thresholds;
@@ -524,7 +529,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
 
   // 2025 evidence, computed from the dataset as of the festival eve
   const ev = useMemo(() => {
-    const s = buildSnapshot(store.baseline, '2025-04-11');
+    const s = buildSnapshot(BASELINE, '2025-04-11');
     const f = funnel(s);
     const k = kpis(s);
     const col = collections(s);
@@ -562,7 +567,7 @@ export default function Strategy({ print = false }: { print?: boolean }) {
     // replay: first date each cold campaign crossed its stop line, and spend after that date
     const firstStop: Record<string, string> = {};
     for (let d = '2025-01-21'; d <= '2025-04-11'; d = addDays(d, 2)) {
-      for (const c of campaignMetrics(buildSnapshot(store.baseline, d))) if (c.verdict === 'stop' && !firstStop[c.id] && c.strategyId === 'S5') firstStop[c.id] = d;
+      for (const c of campaignMetrics(buildSnapshot(BASELINE, d))) if (c.verdict === 'stop' && !firstStop[c.id] && c.strategyId === 'S5') firstStop[c.id] = d;
     }
     const short: Record<string, string> = { 'Past Conversation Revival': 'Dormant revival', 'Brand Discovery Email': 'Cold email', 'Brand Leader LinkedIn': 'LinkedIn outreach' };
     const lanes: Lane[] = Object.entries(firstStop)
@@ -1170,20 +1175,5 @@ export default function Strategy({ print = false }: { print?: boolean }) {
     </div>
   );
 
-  if (print) return content;
-  return (
-    <>
-      <div className="row-wrap no-print" style={{ marginBottom: 16 }}>
-        <label className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <span>Name on slide 1</span>
-          <input className="input" value={name} onChange={(e) => store.setCandidate(e.target.value)} style={{ width: 220 }} />
-        </label>
-        <span className="spacer" />
-        <button className="btn primary" onClick={() => window.print()}>
-          Print or save as PDF
-        </button>
-      </div>
-      {content}
-    </>
-  );
+  return content;
 }

@@ -5,7 +5,7 @@ Candidate: Shachi Agarwal
 
 | Deliverable | Where |
 |---|---|
-| 3-slide strategy (PDF) | [`deliverables/Strategy-3-slides.pdf`](deliverables/Strategy-3-slides.pdf). Also live in the app under **Strategy · 3 slides**, computed from the same model. |
+| 3-slide strategy (PDF) | [`deliverables/Strategy-3-slides.pdf`](deliverables/Strategy-3-slides.pdf). Built from a standalone page in `deck/`, which is not part of the web app. |
 | Working product | This repo: React + TypeScript web app with dashboard, campaign/deal/task management and an embedded AI analyst. Run it locally (below) or deploy to Vercel. |
 | README | This file: research, assumptions, calculations, data, prioritization, setup, tools, testing, limitations. |
 
@@ -20,8 +20,10 @@ Requirements: Node 20+ (tested on Node 24), npm. Python 3 with pandas is needed 
 ```bash
 npm install
 npm run dev            # http://localhost:5173 (app + /api/copilot on one server)
-npm test               # 30 tests: engine, tools, analyst, LLM router + tool loop
-npm run build          # production bundle in dist/
+npm test               # 32 tests: engine, tools, analyst, LLM router + tool loop
+npm run build          # production bundle in dist/ (the app only)
+npm run deck           # strategy deck on its own server: http://localhost:5174
+npm run slides:pdf     # print the deck to deliverables/Strategy-3-slides.pdf
 ```
 
 **LLM keys (free).** The analyst is an LLM that calls tools over the live data, routed across free models. Put at least one free key in `.env` (copy `.env.example`; `.env` is git-ignored):
@@ -33,7 +35,9 @@ Keys are read only by the server (the Vite dev server locally, the `/api/copilot
 
 **Re-extract the dataset** (only if the workbook changes): `npm run extract` reads `Sponsor Dataset.xlsx` and writes `src/data/source.json`. Rows are copied raw, including the import-retry duplicates; the engine does the cleaning.
 
-**Regenerate the slide PDF:** with `npm run dev` running, run `npm run slides:pdf`. This uses headless Edge or Chrome and writes `deliverables/Strategy-3-slides.pdf`. You can also open Strategy and click **Print / save as PDF**.
+**The strategy deck is separate from the app.** It lives in `deck/` with its own page, stylesheet and dev server, and the production build does not include it. It reads only the 2025 dataset and the baseline plan, never the app's saved state, and it shares the calculation engine in `src/engine/` so the slides and the app report the same numbers. `npm run deck` serves it at http://localhost:5174. `npm run slides:pdf` starts that server, prints the slides with headless Edge or Chrome to `deliverables/Strategy-3-slides.pdf`, and stops it; the app does not need to be running.
+
+The deck follows a case-competition format: one answer-first title per slide, labelled modules, an infographic for every figure, footnotes for every method or assumption, a source line, and a progress bar along the bottom that marks the current page. Slide 1 answers "how high can we aim" with headline-number tiles, the funnel model (rates, 2025 comparisons and days between stages), the 2025-to-target bridge, a sponsor-segment table with Harvey-ball fit, and the payment timeline. Slide 2 ranks the five initiatives on cards (concept, cash, budget and hours, evidence, first test and KPIs), then shows the RACE ranking rule, a roadmap with go or stop gates, the budget donut and the rejected ideas. Slide 3 sets scale, change and stop rules with the biggest risk and early signal for each initiative, a programme-level gauge, a sensitivity chart of the critical variables, the 2025 stop-rule replay, and how the command center and AI analyst act on each signal.
 
 **Deploy (Vercel):** import the repo; `vercel.json` sets the Vite build (`npm run build` → `dist/`) and the serverless function `api/copilot.ts` (60 s max duration). `.env` is not deployed: add the same keys under Vercel → Project → Settings → Environment Variables. Vercel keeps them server-side, and they are visible only to the `/api/copilot` function, never to the website. Redeploy after adding them. URLs are hash-based, so no rewrites are needed.
 
@@ -223,7 +227,6 @@ The interface uses a light paper theme by default, with a dark theme available f
   - *Tasks:* board with create, edit, delete and status changes.
   - *Campaigns:* create, edit strategy, owner, status, priority, budget, committed spend and target; delete user-created campaigns.
   - *Change log:* every change, its actor and when.
-- **Strategy · 3 slides.** The deck, rendered from the live model and printable to PDF. It follows a case-competition format: one answer-first title per slide, labelled modules, an infographic for every figure, footnotes for every method or assumption, a source line, and a progress bar along the bottom that marks the current page. Slide 1 answers "how high can we aim" with headline-number tiles, the funnel model (rates, 2025 comparisons and days between stages), the 2025-to-target bridge, a sponsor-segment table with Harvey-ball fit, and the payment timeline. Slide 2 ranks the five initiatives on cards (concept, cash, budget and hours, evidence, first test and KPIs), then shows the RACE ranking rule, a roadmap with go or stop gates, the budget donut and the rejected ideas. Slide 3 sets scale, change and stop rules with the biggest risk and early signal for each initiative, a programme-level gauge, a sensitivity chart of the critical variables, the 2025 stop-rule replay, and how the command center and AI analyst act on each signal.
 - **Data & baseline.** Baseline vs live KPI comparison, data-quality report (duplicates removed, records excluded by the cutoff), export/import of live state as JSON, and reset to baseline.
 
 ### 7.2 State design (single source of truth)
@@ -283,7 +286,7 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 
 ## 9. Testing
 
-- `npm test` runs **30 automated tests** (Vitest):
+- `npm test` runs **32 automated tests** (Vitest):
   - engine numbers cross-checked against pandas: dedupe counts, qualification and stage distributions, target versioning, no as-of leakage;
   - mutations recompute analytics: confirm a deal → +1 signed, + its value; record a payment → cash +98% of the invoice;
   - tool grounding, fuzzy entity resolution and ambiguity errors;
@@ -291,7 +294,7 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
   - **LLM loop end to end against a scripted fake provider**: the browser loop calls `/api/copilot`, which routes to the provider; the router skips a 429 model; the tool is executed and its result reaches the model; the model's final answer comes back; a proposed task waits for Confirm; malformed tool arguments go back to the model as an error; all-models-failed returns the attempt log; no key returns `not_configured`; the status endpoint never exposes keys;
   - rule-based fallback: follow-ups, changed-data answers, abstention, premise checking, date parsing.
 - **Key isolation:** a production build made with dummy keys in the environment was searched, and no key string appears anywhere in `dist/`.
-- Manual browser tests: every workspace, the decision-queue Apply flow (SC01 stop + ₹4K moved to SC02, logged), analyst confirm flow (task created, persisted, audited), slide layout (all three slides fit the 16:9 frame), and the no-key state of the panel.
+- Manual browser tests: every workspace, the decision-queue Apply flow (SC01 stop + ₹4K moved to SC02, logged), analyst confirm flow (task created, persisted, audited), deck layout (all three slides fit the 16:9 frame), and the no-key state of the panel.
 - **Not yet tested against real free models**, because no provider key was available while building. The request format is the standard OpenAI-compatible one these providers document, but how well each free model handles the 17 tools has to be checked live.
 
 ---
@@ -304,7 +307,7 @@ Every read tool accepts `as_of`, resolves fuzzy names (for example "linkedin" �
 - **Fonts:** Montserrat for the app and the slides, and JetBrains Mono for code (Google Fonts).
 - **Built from scratch:** all charts (hand-built SVG/HTML: funnel, cash timeline, waterfall, segmented bar, bar list), the analytics engine, state store, mutation layer, copilot tools, offline analyst, slides and print CSS. No UI or chart libraries and no templates.
 - **Data extraction:** `scripts/extract_dataset.py` (pandas, openpyxl).
-- **Slide PDF:** headless Microsoft Edge `--print-to-pdf` (`scripts/export_slides_pdf.mjs`).
+- **Slide PDF:** the standalone deck (`deck/`) printed by headless Microsoft Edge `--print-to-pdf` (`scripts/export_slides_pdf.mjs`).
 - **Chart palette:** Wada No. 243, with strategies on a single slate ramp so they stay distinguishable under colour-vision deficiency (checked with a validator). Status colours are reserved for status and always come with a text label.
 - **Sources** for the market facts are linked in section 2. Everything else is either computed from the provided dataset or labelled as simulated or assumption.
 

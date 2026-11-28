@@ -328,9 +328,6 @@ export interface AuditEntry {
 
 export interface Settings {
   asOf: string; // YYYY-MM-DD operating date
-  candidateName: string;
-  /** True once someone types a name on the Strategy page; otherwise the default name applies. */
-  candidateNameEdited?: boolean;
 }
 
 export interface AppState {

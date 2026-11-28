@@ -7,7 +7,7 @@ import { campaignMetrics, collections, decisionQueue, funnel, kpis, stageLeakage
 import { runModel, scenarioFrom } from './model';
 import { applyAction } from '../store/mutations';
 
-const base = () => buildBaseline(raw as unknown as SourceData, 'Test');
+const base = () => buildBaseline(raw as unknown as SourceData);
 
 describe('source handling (cross-checked against pandas profiling)', () => {
   it('dedupes import retries by stable ID', () => {
